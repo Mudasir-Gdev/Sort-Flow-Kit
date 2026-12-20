@@ -1,0 +1,114 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace SortFlowKit
+{
+    public sealed class ConveyorItemView : MonoBehaviour
+    {
+        private ConveyorGameController owner;
+        private bool hasClickHandler;
+
+        public RectTransform RectTransform { get; private set; }
+        public ProceduralShapeGraphic ShapeGraphic { get; private set; }
+        public Button Button { get; private set; }
+        public CanvasGroup CanvasGroup { get; private set; }
+        public SortShape Shape { get; private set; }
+        public SortColor ItemColor { get; private set; }
+        public int SlotIndex { get; private set; }
+        public bool IsResolving { get; private set; }
+
+        public void Configure(ConveyorGameController controller)
+        {
+            owner = controller;
+            RectTransform = GetComponent<RectTransform>();
+            ShapeGraphic = GetComponent<ProceduralShapeGraphic>();
+            Button = GetComponent<Button>();
+            CanvasGroup = GetComponent<CanvasGroup>();
+
+            if (RectTransform == null || ShapeGraphic == null || Button == null || CanvasGroup == null)
+            {
+                throw new MissingComponentException("A pooled conveyor item is missing a required UI component.");
+            }
+
+            Button.targetGraphic = ShapeGraphic;
+            Button.transition = Selectable.Transition.ColorTint;
+            ColorBlock colors = Button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
+            colors.pressedColor = new Color(0.78f, 0.78f, 0.78f, 1f);
+            colors.disabledColor = SortPalette.Panel;
+            colors.fadeDuration = 0.1f;
+            Button.colors = colors;
+
+            if (!hasClickHandler)
+            {
+                Button.onClick.AddListener(HandleClicked);
+                hasClickHandler = true;
+            }
+        }
+
+        public void SetItem(SortShape shape, SortColor itemColor, int slotIndex, float size)
+        {
+            Shape = shape;
+            ItemColor = itemColor;
+            SlotIndex = slotIndex;
+            IsResolving = false;
+            RectTransform.sizeDelta = new Vector2(size, size);
+            RectTransform.localScale = Vector3.one;
+            CanvasGroup.alpha = 1f;
+            ShapeGraphic.Shape = ToGraphicShape(shape);
+            ShapeGraphic.FillColor = SortPalette.For(itemColor);
+            ShapeGraphic.OutlineColor = SortPalette.Ink;
+        }
+
+        public void SetSlotIndex(int slotIndex)
+        {
+            SlotIndex = slotIndex;
+        }
+
+        public void SetResolving(bool resolving)
+        {
+            IsResolving = resolving;
+            Button.interactable = !resolving;
+        }
+
+        public void SetSelected(bool selected)
+        {
+            ShapeGraphic.OutlineColor = selected ? SortPalette.Accent : SortPalette.Ink;
+            RectTransform.localScale = selected ? Vector3.one * 1.08f : Vector3.one;
+        }
+
+        public void PrepareForPool()
+        {
+            IsResolving = false;
+            Button.interactable = true;
+            CanvasGroup.alpha = 1f;
+            RectTransform.localScale = Vector3.one;
+            RectTransform.anchoredPosition = Vector2.zero;
+            ShapeGraphic.OutlineColor = SortPalette.Ink;
+        }
+
+        private void HandleClicked()
+        {
+            if (owner != null)
+            {
+                owner.SelectItem(this);
+            }
+        }
+
+        private static GraphicShape ToGraphicShape(SortShape shape)
+        {
+            switch (shape)
+            {
+                case SortShape.Circle:
+                    return GraphicShape.Circle;
+                case SortShape.Square:
+                    return GraphicShape.Square;
+                case SortShape.Triangle:
+                    return GraphicShape.Triangle;
+                default:
+                    throw new System.ArgumentOutOfRangeException(nameof(shape), shape, null);
+            }
+        }
+    }
+}

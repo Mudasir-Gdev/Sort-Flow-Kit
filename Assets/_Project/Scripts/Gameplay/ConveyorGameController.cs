@@ -1,0 +1,677 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+namespace SortFlowKit
+{
+    public sealed class ConveyorGameController : MonoBehaviour
+    {
+        private const float BeltCenterY = 80f;
+        private const float BinRowY = -360f;
+        private const float TitleY = 860f;
+
+        [SerializeField] private Canvas targetCanvas;
+        [SerializeField, Min(3)] private int beltCapacity = 6;
+        [SerializeField, Min(0.25f)] private float spawnInterval = 1.15f;
+        [SerializeField, Min(0.25f)] private float advanceInterval = 0.78f;
+        [SerializeField, Min(0.05f)] private float travelDuration = 0.18f;
+        [SerializeField, Min(0.05f)] private float wrongBinShakeDuration = 0.24f;
+
+        private RectTransform safeAreaRoot;
+        private RectTransform[] binTargets;
+        private TMP_Text scoreText;
+        private TMP_Text statusText;
+        private TMP_Text lostScoreText;
+        private GameObject lostOverlay;
+        private ConveyorItemView[] beltSlots;
+        private Queue<ConveyorItemView> itemPool;
+        private ConveyorItemView selectedItem;
+        private float spawnTimer;
+        private float advanceTimer;
+        private float slotSpacing;
+        private float firstSlotX;
+        private float itemSize;
+        private int activeItemCount;
+        private bool initialized;
+
+        public SortRunState State { get; private set; } = SortRunState.Playing;
+        public int SortedItems { get; private set; }
+        public int WrongSorts { get; private set; }
+        public int ActiveItemCount => activeItemCount;
+        public int AvailablePooledItems => itemPool == null ? 0 : itemPool.Count;
+        public int BeltCapacity => beltCapacity;
+
+        public event Action<SortRunState> StateChanged;
+        public event Action<int> ScoreChanged;
+
+        private void OnValidate()
+        {
+            beltCapacity = Mathf.Max(3, beltCapacity);
+            spawnInterval = Mathf.Max(0.25f, spawnInterval);
+            advanceInterval = Mathf.Max(0.25f, advanceInterval);
+            travelDuration = Mathf.Max(0.05f, travelDuration);
+            wrongBinShakeDuration = Mathf.Max(0.05f, wrongBinShakeDuration);
+        }
+
+        private void Start()
+        {
+            InitializeSceneReferences();
+            BuildUi();
+            CreateItemPool();
+            CreateLostOverlay();
+            initialized = true;
+            RestartRun();
+        }
+
+        private void Update()
+        {
+            if (!initialized || State != SortRunState.Playing)
+            {
+                return;
+            }
+
+            spawnTimer += Time.deltaTime;
+            advanceTimer += Time.deltaTime;
+
+            while (spawnTimer >= spawnInterval && State == SortRunState.Playing)
+            {
+                spawnTimer -= spawnInterval;
+                SpawnRandomItem();
+            }
+
+            while (advanceTimer >= advanceInterval && State == SortRunState.Playing)
+            {
+                advanceTimer -= advanceInterval;
+                AdvanceItems();
+            }
+        }
+
+        public ConveyorItemView GetItemAtSlot(int slotIndex)
+        {
+            if (beltSlots == null)
+            {
+                throw new InvalidOperationException("The conveyor has not been initialized.");
+            }
+
+            if (slotIndex < 0 || slotIndex >= beltSlots.Length)
+            {
+                throw new ArgumentOutOfRangeException(nameof(slotIndex), slotIndex, null);
+            }
+
+            return beltSlots[slotIndex];
+        }
+
+        public ConveyorItemView FindFirstActiveItem()
+        {
+            if (beltSlots == null)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < beltSlots.Length; i++)
+            {
+                if (beltSlots[i] != null && !beltSlots[i].IsResolving)
+                {
+                    return beltSlots[i];
+                }
+            }
+
+            return null;
+        }
+
+        public bool TrySpawnItem(SortShape shape, SortColor itemColor)
+        {
+            if (State != SortRunState.Playing)
+            {
+                return false;
+            }
+
+            if (beltSlots[0] != null)
+            {
+                if (activeItemCount == beltSlots.Length)
+                {
+                    SetState(SortRunState.Lost);
+                }
+
+                return false;
+            }
+
+            ConveyorItemView item = RentItem();
+            item.SetItem(shape, itemColor, 0, itemSize);
+            item.RectTransform.anchoredPosition = GetSlotPosition(0);
+            beltSlots[0] = item;
+            activeItemCount++;
+            item.gameObject.SetActive(true);
+            StartCoroutine(SpawnPop(item));
+
+            if (activeItemCount >= beltSlots.Length)
+            {
+                SetState(SortRunState.Lost);
+            }
+
+            return true;
+        }
+
+        public void SelectItem(ConveyorItemView item)
+        {
+            if (State != SortRunState.Playing || item == null || item.IsResolving || !item.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            if (selectedItem == item)
+            {
+                selectedItem.SetSelected(false);
+                selectedItem = null;
+                statusText.text = "Tap a shape, then choose its color bin.";
+                return;
+            }
+
+            if (selectedItem != null)
+            {
+                selectedItem.SetSelected(false);
+            }
+
+            selectedItem = item;
+            selectedItem.SetSelected(true);
+            statusText.text = "Choose the " + SortPalette.NameOf(item.ItemColor) + " bin.";
+        }
+
+        public void SelectBin(SortColor binColor)
+        {
+            if (State != SortRunState.Playing)
+            {
+                return;
+            }
+
+            if (selectedItem == null)
+            {
+                statusText.text = "Tap a shape first.";
+                return;
+            }
+
+            ConveyorItemView item = selectedItem;
+            selectedItem = null;
+            item.SetSelected(false);
+            item.SetResolving(true);
+            StartCoroutine(SortItem(item, binColor));
+        }
+
+        public void RestartRun()
+        {
+            if (!initialized)
+            {
+                return;
+            }
+
+            StopAllCoroutines();
+            for (int i = 0; i < beltSlots.Length; i++)
+            {
+                if (beltSlots[i] != null)
+                {
+                    ReturnItem(beltSlots[i]);
+                    beltSlots[i] = null;
+                }
+            }
+
+            selectedItem = null;
+            activeItemCount = 0;
+            SortedItems = 0;
+            WrongSorts = 0;
+            spawnTimer = 0f;
+            advanceTimer = 0f;
+            lostOverlay.SetActive(false);
+            statusText.text = "Tap a shape, then choose its color bin.";
+            UpdateScoreText();
+            ScoreChanged?.Invoke(SortedItems);
+            SetState(SortRunState.Playing);
+        }
+
+        private void InitializeSceneReferences()
+        {
+            if (targetCanvas == null)
+            {
+                targetCanvas = FindAnyObjectByType<Canvas>();
+            }
+
+            if (targetCanvas == null)
+            {
+                throw new InvalidOperationException("ConveyorGameController requires a Canvas in the active scene.");
+            }
+
+            targetCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+
+            if (targetCanvas.GetComponent<GraphicRaycaster>() == null)
+            {
+                targetCanvas.gameObject.AddComponent<GraphicRaycaster>();
+            }
+
+            EventSystem eventSystem = FindAnyObjectByType<EventSystem>();
+            if (eventSystem == null)
+            {
+                GameObject eventSystemObject = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+                eventSystem = eventSystemObject.GetComponent<EventSystem>();
+            }
+
+            InputSystemUIInputModule inputModule = eventSystem.GetComponent<InputSystemUIInputModule>();
+            if (inputModule == null)
+            {
+                inputModule = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
+            }
+
+            inputModule.AssignDefaultActions();
+
+            CanvasScaler scaler = targetCanvas.GetComponent<CanvasScaler>();
+            if (scaler == null)
+            {
+                scaler = targetCanvas.gameObject.AddComponent<CanvasScaler>();
+            }
+
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.matchWidthOrHeight = 1f;
+        }
+
+        private void BuildUi()
+        {
+            CreateImage("SortFlowBackground", targetCanvas.transform, SortPalette.Background, true, true);
+
+            safeAreaRoot = CreateRect("SafeAreaRoot", targetCanvas.transform);
+            Stretch(safeAreaRoot);
+            safeAreaRoot.gameObject.AddComponent<SafeAreaFitter>().ApplySafeArea(Screen.safeArea);
+            Canvas.ForceUpdateCanvases();
+
+            CreateText("GameTitle", safeAreaRoot, "SORT FLOW", new Vector2(0f, TitleY), new Vector2(900f, 100f), 58f, SortPalette.Ink, FontStyles.Bold);
+            scoreText = CreateText("Score", safeAreaRoot, "SORTED  00", new Vector2(0f, 715f), new Vector2(560f, 84f), 46f, SortPalette.Accent, FontStyles.Bold);
+            CreateText("Goal", safeAreaRoot, "SORT AS MANY AS YOU CAN", new Vector2(0f, 590f), new Vector2(900f, 58f), 30f, SortPalette.Ink, FontStyles.Bold);
+            CreateText("Instructions", safeAreaRoot, "TAP A SHAPE, THEN MATCH ITS COLOR BELOW", new Vector2(0f, 520f), new Vector2(940f, 54f), 28f, SortPalette.MutedInk, FontStyles.Normal);
+
+            ConfigureBeltLayout();
+            CreateBeltVisuals();
+            CreateBins();
+            statusText = CreateText("Status", safeAreaRoot, "Tap a shape, then choose its color bin.", new Vector2(0f, -535f), new Vector2(940f, 60f), 28f, SortPalette.MutedInk, FontStyles.Bold);
+        }
+
+        private void ConfigureBeltLayout()
+        {
+            float safeWidth = safeAreaRoot.rect.width;
+            if (safeWidth <= 0f)
+            {
+                throw new InvalidOperationException("SafeAreaRoot must have a positive width before laying out the conveyor.");
+            }
+
+            float maxTrackWidth = Mathf.Max(420f, safeWidth - 80f);
+            slotSpacing = Mathf.Min(136f, maxTrackWidth / (beltCapacity + 0.25f));
+            itemSize = Mathf.Min(112f, slotSpacing * 0.78f);
+            firstSlotX = -slotSpacing * (beltCapacity - 1) * 0.5f;
+        }
+
+        private void CreateBeltVisuals()
+        {
+            float trackWidth = slotSpacing * (beltCapacity - 1) + itemSize + 90f;
+            RectTransform frame = CreateImage("ConveyorFrame", safeAreaRoot, SortPalette.Panel, false, false).rectTransform;
+            frame.sizeDelta = new Vector2(trackWidth + 36f, 228f);
+            frame.anchoredPosition = new Vector2(0f, BeltCenterY);
+
+            RectTransform track = CreateImage("ConveyorTrack", safeAreaRoot, SortPalette.Belt, false, false).rectTransform;
+            track.sizeDelta = new Vector2(trackWidth, 192f);
+            track.anchoredPosition = new Vector2(0f, BeltCenterY);
+
+            float separatorY = BeltCenterY;
+            for (int i = 0; i < beltCapacity - 1; i++)
+            {
+                float x = firstSlotX + slotSpacing * (i + 0.5f);
+                RectTransform separator = CreateImage("BeltDivider" + i, safeAreaRoot, SortPalette.BeltDetail, false, false).rectTransform;
+                separator.sizeDelta = new Vector2(4f, 122f);
+                separator.anchoredPosition = new Vector2(x, separatorY);
+
+                CreateText("BeltArrow" + i, safeAreaRoot, ">", new Vector2(x, separatorY + 68f), new Vector2(34f, 40f), 27f, SortPalette.Panel, FontStyles.Bold);
+            }
+
+            CreateText("BeltEntry", safeAreaRoot, "IN", new Vector2(firstSlotX - slotSpacing * 0.58f, BeltCenterY), new Vector2(56f, 42f), 28f, SortPalette.MutedInk, FontStyles.Bold);
+            CreateText("BeltEnd", safeAreaRoot, "OUT", new Vector2(firstSlotX + slotSpacing * (beltCapacity - 0.5f), BeltCenterY), new Vector2(70f, 42f), 28f, SortPalette.MutedInk, FontStyles.Bold);
+        }
+
+        private void CreateBins()
+        {
+            CreateText("BinHeading", safeAreaRoot, "COLOR BINS", new Vector2(0f, -185f), new Vector2(800f, 55f), 30f, SortPalette.Ink, FontStyles.Bold);
+            binTargets = new RectTransform[3];
+            SortColor[] colors = { SortColor.Coral, SortColor.Blue, SortColor.Yellow };
+            float binWidth = Mathf.Min(236f, (safeAreaRoot.rect.width - 120f) / 3f);
+            float gap = Mathf.Min(46f, Mathf.Max(18f, (safeAreaRoot.rect.width - 3f * binWidth) / 4f));
+            float rowWidth = binWidth * 3f + gap * 2f;
+
+            for (int i = 0; i < colors.Length; i++)
+            {
+                SortColor color = colors[i];
+                float x = -rowWidth * 0.5f + binWidth * 0.5f + i * (binWidth + gap);
+                GameObject buttonObject = new GameObject(SortPalette.NameOf(color) + "Bin", typeof(RectTransform), typeof(CanvasRenderer), typeof(ProceduralShapeGraphic), typeof(Button));
+                RectTransform rect = buttonObject.GetComponent<RectTransform>();
+                rect.SetParent(safeAreaRoot, false);
+                rect.sizeDelta = new Vector2(binWidth, 150f);
+                rect.anchoredPosition = new Vector2(x, BinRowY);
+
+                ProceduralShapeGraphic graphic = buttonObject.GetComponent<ProceduralShapeGraphic>();
+                graphic.Shape = GraphicShape.Rectangle;
+                graphic.FillColor = SortPalette.For(color);
+                graphic.OutlineColor = SortPalette.Ink;
+                graphic.InnerScale = 0.92f;
+
+                Button button = buttonObject.GetComponent<Button>();
+                button.targetGraphic = graphic;
+                button.transition = Selectable.Transition.ColorTint;
+                ColorBlock colorsBlock = button.colors;
+                colorsBlock.normalColor = Color.white;
+                colorsBlock.highlightedColor = new Color(1.08f, 1.08f, 1.08f, 1f);
+                colorsBlock.pressedColor = new Color(0.78f, 0.78f, 0.78f, 1f);
+                colorsBlock.fadeDuration = 0.1f;
+                button.colors = colorsBlock;
+                button.onClick.AddListener(() => SelectBin(color));
+
+                TMP_Text label = CreateText("BinLabel", rect, SortPalette.NameOf(color), Vector2.zero, rect.sizeDelta, 30f, SortPalette.Ink, FontStyles.Bold);
+                label.characterSpacing = 2f;
+                binTargets[i] = rect;
+            }
+        }
+
+        private void CreateLostOverlay()
+        {
+            Image overlayImage = CreateImage("LostOverlay", safeAreaRoot, new Color32(SortPalette.Ink.r, SortPalette.Ink.g, SortPalette.Ink.b, 225), true, false);
+            lostOverlay = overlayImage.gameObject;
+            Stretch(overlayImage.rectTransform);
+            overlayImage.raycastTarget = true;
+
+            CreateText("LostTitle", overlayImage.transform, "BELT JAMMED", new Vector2(0f, 180f), new Vector2(900f, 90f), 56f, SortPalette.Coral, FontStyles.Bold);
+            lostScoreText = CreateText("LostScore", overlayImage.transform, "SORTED  00", new Vector2(0f, 75f), new Vector2(800f, 72f), 42f, SortPalette.Background, FontStyles.Bold);
+            CreateText("LostHint", overlayImage.transform, "The belt filled up. Clear items before it jams.", new Vector2(0f, -25f), new Vector2(880f, 64f), 28f, SortPalette.Background, FontStyles.Normal);
+
+            GameObject buttonObject = new GameObject("RestartButton", typeof(RectTransform), typeof(CanvasRenderer), typeof(ProceduralShapeGraphic), typeof(Button));
+            RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
+            buttonRect.SetParent(overlayImage.transform, false);
+            buttonRect.sizeDelta = new Vector2(360f, 110f);
+            buttonRect.anchoredPosition = new Vector2(0f, -170f);
+
+            ProceduralShapeGraphic buttonGraphic = buttonObject.GetComponent<ProceduralShapeGraphic>();
+            buttonGraphic.Shape = GraphicShape.Rectangle;
+            buttonGraphic.FillColor = SortPalette.Accent;
+            buttonGraphic.OutlineColor = SortPalette.Background;
+            buttonGraphic.InnerScale = 0.92f;
+
+            Button restartButton = buttonObject.GetComponent<Button>();
+            restartButton.targetGraphic = buttonGraphic;
+            restartButton.onClick.AddListener(RestartRun);
+            CreateText("RestartLabel", buttonRect, "PLAY AGAIN", Vector2.zero, buttonRect.sizeDelta, 34f, SortPalette.Background, FontStyles.Bold);
+
+            lostOverlay.SetActive(false);
+        }
+
+        private void CreateItemPool()
+        {
+            beltSlots = new ConveyorItemView[beltCapacity];
+            itemPool = new Queue<ConveyorItemView>(beltCapacity);
+
+            for (int i = 0; i < beltCapacity; i++)
+            {
+                GameObject itemObject = new GameObject("PooledItem" + i, typeof(RectTransform), typeof(CanvasRenderer), typeof(ProceduralShapeGraphic), typeof(Button), typeof(CanvasGroup));
+                itemObject.transform.SetParent(safeAreaRoot, false);
+                ConveyorItemView item = itemObject.AddComponent<ConveyorItemView>();
+                item.Configure(this);
+                item.gameObject.SetActive(false);
+                itemPool.Enqueue(item);
+            }
+        }
+
+        private void SpawnRandomItem()
+        {
+            SortShape shape = (SortShape)UnityEngine.Random.Range(0, 3);
+            SortColor itemColor = (SortColor)UnityEngine.Random.Range(0, 3);
+            TrySpawnItem(shape, itemColor);
+        }
+
+        private void AdvanceItems()
+        {
+            for (int i = beltSlots.Length - 2; i >= 0; i--)
+            {
+                ConveyorItemView item = beltSlots[i];
+                if (item == null || item.IsResolving || beltSlots[i + 1] != null)
+                {
+                    continue;
+                }
+
+                beltSlots[i] = null;
+                beltSlots[i + 1] = item;
+                item.SetSlotIndex(i + 1);
+                StartCoroutine(MoveTo(item, GetSlotPosition(i + 1), travelDuration));
+            }
+
+            if (activeItemCount >= beltSlots.Length)
+            {
+                SetState(SortRunState.Lost);
+            }
+        }
+
+        private IEnumerator SortItem(ConveyorItemView item, SortColor binColor)
+        {
+            RectTransform binTarget = GetBinTarget(binColor);
+            Vector2 slotPosition = GetSlotPosition(item.SlotIndex);
+            bool correctBin = item.ItemColor == binColor;
+
+            yield return MoveTo(item, binTarget.anchoredPosition, travelDuration);
+            if (correctBin)
+            {
+                yield return FadeAndShrink(item, 0.12f);
+                int slot = item.SlotIndex;
+                if (beltSlots[slot] == item)
+                {
+                    beltSlots[slot] = null;
+                }
+
+                activeItemCount--;
+                SortedItems++;
+                ReturnItem(item);
+                UpdateScoreText();
+                ScoreChanged?.Invoke(SortedItems);
+                statusText.text = "Sorted! Keep the belt clear.";
+                yield break;
+            }
+
+            WrongSorts++;
+            yield return ShakeAt(item, binTarget.anchoredPosition, wrongBinShakeDuration);
+            yield return MoveTo(item, slotPosition, travelDuration);
+            item.SetResolving(false);
+            item.CanvasGroup.alpha = 1f;
+            item.RectTransform.localScale = Vector3.one;
+            statusText.text = "Wrong bin - item returned to the belt.";
+        }
+
+        private IEnumerator SpawnPop(ConveyorItemView item)
+        {
+            const float duration = 0.16f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float eased = 1f - Mathf.Pow(1f - t, 3f);
+                item.RectTransform.localScale = Vector3.one * Mathf.Lerp(0.75f, 1f, eased);
+                yield return null;
+            }
+
+            item.RectTransform.localScale = Vector3.one;
+        }
+
+        private IEnumerator MoveTo(ConveyorItemView item, Vector2 target, float duration)
+        {
+            Vector2 start = item.RectTransform.anchoredPosition;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float eased = 1f - Mathf.Pow(1f - t, 3f);
+                item.RectTransform.anchoredPosition = Vector2.LerpUnclamped(start, target, eased);
+                yield return null;
+            }
+
+            item.RectTransform.anchoredPosition = target;
+        }
+
+        private IEnumerator ShakeAt(ConveyorItemView item, Vector2 center, float duration)
+        {
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float strength = 1f - Mathf.Clamp01(elapsed / duration);
+                float offset = Mathf.Sin(elapsed * 75f) * 16f * strength;
+                item.RectTransform.anchoredPosition = center + new Vector2(offset, 0f);
+                yield return null;
+            }
+
+            item.RectTransform.anchoredPosition = center;
+        }
+
+        private IEnumerator FadeAndShrink(ConveyorItemView item, float duration)
+        {
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                item.CanvasGroup.alpha = 1f - t;
+                item.RectTransform.localScale = Vector3.one * (1f - 0.8f * t);
+                yield return null;
+            }
+
+            item.CanvasGroup.alpha = 0f;
+            item.RectTransform.localScale = Vector3.one * 0.2f;
+        }
+
+        private Vector2 GetSlotPosition(int slotIndex)
+        {
+            return new Vector2(firstSlotX + slotSpacing * slotIndex, BeltCenterY);
+        }
+
+        private RectTransform GetBinTarget(SortColor color)
+        {
+            int index = (int)color;
+            if (binTargets == null || index < 0 || index >= binTargets.Length || binTargets[index] == null)
+            {
+                throw new InvalidOperationException("The requested color bin has not been created.");
+            }
+
+            return binTargets[index];
+        }
+
+        private ConveyorItemView RentItem()
+        {
+            if (itemPool.Count == 0)
+            {
+                throw new InvalidOperationException("The conveyor item pool is empty while a belt slot is available.");
+            }
+
+            return itemPool.Dequeue();
+        }
+
+        private void ReturnItem(ConveyorItemView item)
+        {
+            item.PrepareForPool();
+            item.gameObject.SetActive(false);
+            itemPool.Enqueue(item);
+        }
+
+        private void SetState(SortRunState newState)
+        {
+            if (State == newState)
+            {
+                return;
+            }
+
+            State = newState;
+            StateChanged?.Invoke(State);
+            if (State == SortRunState.Lost)
+            {
+                lostScoreText.text = "SORTED  " + SortedItems.ToString("00");
+                lostOverlay.SetActive(true);
+            }
+        }
+
+        private void UpdateScoreText()
+        {
+            scoreText.text = "SORTED  " + SortedItems.ToString("00");
+        }
+
+        private static RectTransform CreateRect(string name, Transform parent)
+        {
+            GameObject gameObject = new GameObject(name, typeof(RectTransform));
+            RectTransform rectTransform = gameObject.GetComponent<RectTransform>();
+            rectTransform.SetParent(parent, false);
+            return rectTransform;
+        }
+
+        private static Image CreateImage(string name, Transform parent, Color color, bool stretch, bool raycastTarget)
+        {
+            RectTransform rectTransform = CreateRect(name, parent);
+            if (stretch)
+            {
+                Stretch(rectTransform);
+            }
+
+            Image image = rectTransform.gameObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = raycastTarget;
+            return image;
+        }
+
+        private static TMP_Text CreateText(
+            string name,
+            Transform parent,
+            string value,
+            Vector2 position,
+            Vector2 size,
+            float fontSize,
+            Color color,
+            FontStyles style)
+        {
+            RectTransform rectTransform = CreateRect(name, parent);
+            rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            rectTransform.anchoredPosition = position;
+            rectTransform.sizeDelta = size;
+
+            TextMeshProUGUI text = rectTransform.gameObject.AddComponent<TextMeshProUGUI>();
+            if (TMP_Settings.defaultFontAsset == null)
+            {
+                throw new InvalidOperationException("TMP Essential Resources must be imported before building the Sort Flow UI.");
+            }
+
+            text.font = TMP_Settings.defaultFontAsset;
+            text.text = value;
+            text.fontSize = fontSize;
+            text.fontStyle = style;
+            text.color = color;
+            text.alignment = TextAlignmentOptions.Center;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.raycastTarget = false;
+            text.characterSpacing = 1.5f;
+            text.outlineWidth = 0.08f;
+            text.outlineColor = SortPalette.Ink;
+            return text;
+        }
+
+        private static void Stretch(RectTransform rectTransform)
+        {
+            rectTransform.anchorMin = Vector2.zero;
+            rectTransform.anchorMax = Vector2.one;
+            rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            rectTransform.offsetMin = Vector2.zero;
+            rectTransform.offsetMax = Vector2.zero;
+        }
+    }
+}

@@ -3,15 +3,17 @@
 ## Claim
 - Active agent: none
 - Active task: none
-- Branch: main
+- Branch: agent/copilot-project-structure
 - Started: 2026-12-20
 - Last agent: Copilot
-- Last commit: Initial project baseline (this commit)
+- Last commit: [Copilot] Project folders and Main scene (see git log)
 
 ## Done
 - Registered the Unity project with `AGENTS.md`, `PROJECT.md`, `HANDOFF.md`, `.github/muse-instructions.md`, and a Unity `.gitignore`.
 - Recorded confirmed project facts and marked unconfirmed details as TODO.
 - Initialized Git on `main` and created the initial baseline commit.
+- Created `Assets/_Project` folders for Scripts/Core, Gameplay, UI, Editor, Scenes, Prefabs, Sprites, Audio, and Tests.
+- Created `Assets/_Project/Scenes/Main.unity` with a Canvas using Scale With Screen Size at 1080 x 1920 and an empty GameManager.
 
 ## Half-done
 - None.
@@ -25,8 +27,10 @@
 - Target platforms, content/licensing details, and product-store details remain TODO in `PROJECT.md`.
 
 ## How to test current state
-- Verify `Library/` and other Unity-generated folders are ignored with `git check-ignore`.
-- Open the project in Unity 6000.5.0f1 and confirm the starter `SampleScene` loads; no gameplay test was performed.
+- Open `Assets/_Project/Scenes/Main.unity`; confirm the Canvas has a CanvasScaler with Scale With Screen Size and a 1080 x 1920 reference resolution, and GameManager is empty.
+- Unity Editor Console reported 0 errors and 0 warnings after verification; Play Mode was entered and stopped.
+- The Console was cleared before task verification because it contained an earlier Unity Pipeline transport/server error and warning.
 
 ## Agent log (newest first)
+- 2026-12-20 [Copilot] Project folders and Main scene — Folder scaffold and Main scene created; Console verified with no errors; Play Mode stopped.
 - 2026-12-20 [Copilot] Project registration and baseline — docs and Unity ignore rules added; baseline committed on `main`.

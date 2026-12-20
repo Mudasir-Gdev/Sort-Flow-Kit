@@ -22,7 +22,7 @@ do not keep a second description anywhere else.
 - Key packages (name + why): Universal Render Pipeline 17.5.0 (2D rendering); Input System 1.19.0 (input); 2D Tilemap Extras 8.0.3 (tilemap tooling); 2D Animation 15.1.0 (2D animation tooling). Actual use in the kit: TODO: confirm.
 
 ## Architecture map
-- Main scenes: `Assets/Scenes/SampleScene.unity` (starter scene; intended role: TODO: confirm).
+- Main scenes: `Assets/_Project/Scenes/Main.unity` (project entry scene with a Canvas and empty GameManager); `Assets/Scenes/SampleScene.unity` remains the original starter scene.
 - Main scripts / systems (path -> job): `Assets/Check.cs` is an empty placeholder MonoBehaviour; gameplay systems are not implemented.
 - Save data (what, where): TODO: confirm.
 - Level / content data (format, where): TODO: confirm.
@@ -45,5 +45,5 @@ do not keep a second description anywhere else.
 
 ## How to run & test
 - Open: Open this project with Unity 6000.5.0f1.
-- Play: Open `Assets/Scenes/SampleScene.unity` and enter Play Mode; gameplay behavior is not yet defined.
+- Play: Open `Assets/_Project/Scenes/Main.unity` and enter Play Mode; gameplay behavior is not yet defined.
 - Build: Target platforms and build configuration: TODO: confirm.

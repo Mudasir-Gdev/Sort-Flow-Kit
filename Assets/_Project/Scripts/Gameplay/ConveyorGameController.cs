@@ -42,6 +42,7 @@ namespace SortFlowKit
         private GameObject gameplayLevelSelectButton;
         private SortLevelCatalog levelCatalog;
         private SortLevelDefinition currentLevel;
+        private SortMergeBoardScreen mergeBoardScreen;
         private ConveyorItemView[] beltSlots;
         private Queue<ConveyorItemView> itemPool;
         private ConveyorItemView selectedItem;
@@ -99,6 +100,7 @@ namespace SortFlowKit
             CreateItemPool();
             CreateLostOverlay();
             CreateWonOverlay();
+            mergeBoardScreen = new SortMergeBoardScreen(safeAreaRoot, OpenLevelSelect);
             initialized = true;
             OpenLevelSelect();
         }
@@ -269,6 +271,7 @@ namespace SortFlowKit
                 return false;
             }
 
+            mergeBoardScreen?.Close();
             StopAllCoroutines();
             for (int i = 0; i < beltSlots.Length; i++)
             {
@@ -313,6 +316,7 @@ namespace SortFlowKit
                 return;
             }
 
+            mergeBoardScreen?.Close();
             StopAllCoroutines();
             for (int i = 0; i < beltSlots.Length; i++)
             {
@@ -330,6 +334,17 @@ namespace SortFlowKit
             levelSelectRoot.gameObject.SetActive(true);
             UpdateLevelSelect();
             SetState(SortRunState.Menu);
+        }
+
+        public void OpenMergeBoard()
+        {
+            if (!initialized || State != SortRunState.Menu || mergeBoardScreen == null)
+            {
+                return;
+            }
+
+            levelSelectRoot.gameObject.SetActive(false);
+            mergeBoardScreen.Open();
         }
 
         public void StartNextLevel()
@@ -531,6 +546,7 @@ namespace SortFlowKit
                 CreateLevelButton(levelSelectRoot, levelNumber, position, new Vector2(tileWidth, tileHeight));
             }
 
+            CreateButton(levelSelectRoot, "MergeBoardButton", "MERGE BOARD", new Vector2(0f, -395f), new Vector2(360f, 92f), SortPalette.Accent, OpenMergeBoard);
             CreateText("MenuFooter", levelSelectRoot, "SORT THE SHAPES. KEEP THE BELT MOVING.", new Vector2(0f, -570f), new Vector2(940f, 56f), 26f, SortPalette.MutedInk, FontStyles.Bold);
         }
 
@@ -614,9 +630,9 @@ namespace SortFlowKit
 
             CreateText("WonTitle", overlayImage.transform, "LEVEL COMPLETE", new Vector2(0f, 215f), new Vector2(900f, 90f), 54f, SortPalette.Accent, FontStyles.Bold);
             wonStarsText = CreateText("WonStars", overlayImage.transform, "1 STAR", new Vector2(0f, 100f), new Vector2(800f, 84f), 48f, SortPalette.Yellow, FontStyles.Bold);
-            wonDetailsText = CreateText("WonDetails", overlayImage.transform, "SCORE  0\nMISTAKES  0     TIME  0s", new Vector2(0f, -15f), new Vector2(900f, 112f), 30f, SortPalette.Background, FontStyles.Bold);
-            nextLevelButton = CreateButton(overlayImage.transform, "NextLevelButton", "NEXT LEVEL", new Vector2(0f, -165f), new Vector2(360f, 100f), SortPalette.Accent, StartNextLevel);
-            CreateButton(overlayImage.transform, "WonReplayButton", "PLAY AGAIN", new Vector2(0f, -285f), new Vector2(360f, 92f), SortPalette.Panel, RestartRun);
+            wonDetailsText = CreateText("WonDetails", overlayImage.transform, "SCORE  0\nMISTAKES  0     TIME  0s", new Vector2(0f, -30f), new Vector2(900f, 160f), 27f, SortPalette.Background, FontStyles.Bold);
+            nextLevelButton = CreateButton(overlayImage.transform, "NextLevelButton", "NEXT LEVEL", new Vector2(0f, -205f), new Vector2(360f, 100f), SortPalette.Accent, StartNextLevel);
+            CreateButton(overlayImage.transform, "WonReplayButton", "PLAY AGAIN", new Vector2(0f, -325f), new Vector2(360f, 92f), SortPalette.Panel, RestartRun);
             CreateButton(overlayImage.transform, "WonLevelSelectButton", "LEVEL SELECT", new Vector2(0f, -520f), new Vector2(360f, 92f), SortPalette.Panel, OpenLevelSelect);
 
             wonOverlay.SetActive(false);
@@ -865,8 +881,12 @@ namespace SortFlowKit
                 Mathf.Max(0, Mathf.RoundToInt((currentLevel.TargetTimeSeconds * 1.5f - completedIn) * 5f)));
 
             SortLevelProgress.RecordCompletion(currentLevelNumber, stars, currentScore);
+            SortMergeReward reward = SortMergeProgress.ClaimLevelRewards(currentLevelNumber, stars);
             wonStarsText.text = stars + (stars == 1 ? " STAR" : " STARS");
-            wonDetailsText.text = "SCORE  " + currentScore + "\nMISTAKES  " + WrongSorts + "     TIME  " + Mathf.FloorToInt(completedIn) + "s";
+            string rewardSummary = reward.HasRewards
+                ? "+" + reward.Coins + " COINS  +" + reward.Tokens + " TOKENS  +" + reward.StarterItems + " STARTER ITEMS"
+                : "REWARDS ALREADY CLAIMED";
+            wonDetailsText.text = "SCORE  " + currentScore + "\nMISTAKES  " + WrongSorts + "     TIME  " + Mathf.FloorToInt(completedIn) + "s\n" + rewardSummary;
             nextLevelButton.SetActive(currentLevelNumber < levelCatalog.Levels.Length);
             UpdateLevelSelect();
             SetState(SortRunState.Won);

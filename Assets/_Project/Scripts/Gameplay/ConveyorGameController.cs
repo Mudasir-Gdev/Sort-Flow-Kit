@@ -39,6 +39,7 @@ namespace SortFlowKit
         private GameObject lostOverlay;
         private GameObject wonOverlay;
         private GameObject nextLevelButton;
+        private GameObject gameplayLevelSelectButton;
         private SortLevelCatalog levelCatalog;
         private SortLevelDefinition currentLevel;
         private ConveyorItemView[] beltSlots;
@@ -414,7 +415,7 @@ namespace SortFlowKit
             CreateBeltVisuals();
             binRoot = CreateRect("BinRow", gameplayRoot);
             statusText = CreateText("Status", gameplayRoot, "Tap a shape, then choose its color bin.", new Vector2(0f, -535f), new Vector2(940f, 60f), 28f, SortPalette.MutedInk, FontStyles.Bold);
-            CreateButton(gameplayRoot, "LevelSelectButton", "LEVEL SELECT", new Vector2(0f, -650f), new Vector2(360f, 96f), SortPalette.Panel, OpenLevelSelect);
+            gameplayLevelSelectButton = CreateButton(gameplayRoot, "LevelSelectButton", "LEVEL SELECT", new Vector2(0f, -650f), new Vector2(360f, 96f), SortPalette.Panel, OpenLevelSelect);
             levelSelectRoot.gameObject.SetActive(true);
             gameplayRoot.gameObject.SetActive(false);
         }
@@ -508,8 +509,10 @@ namespace SortFlowKit
 
         private void BuildLevelSelect()
         {
-            CreateText("MenuTitle", levelSelectRoot, "SORT FLOW", new Vector2(0f, 790f), new Vector2(900f, 100f), 64f, SortPalette.Ink, FontStyles.Bold);
-            CreateText("MenuSubtitle", levelSelectRoot, "CHOOSE A LEVEL", new Vector2(0f, 685f), new Vector2(840f, 58f), 32f, SortPalette.Accent, FontStyles.Bold);
+            TMP_Text title = CreateText("MenuTitle", levelSelectRoot, "SORT FLOW", Vector2.zero, new Vector2(900f, 100f), 64f, SortPalette.Ink, FontStyles.Bold);
+            SetTopInset(title.rectTransform, 220f);
+            TMP_Text subtitle = CreateText("MenuSubtitle", levelSelectRoot, "CHOOSE A LEVEL", Vector2.zero, new Vector2(840f, 58f), 32f, SortPalette.Accent, FontStyles.Bold);
+            SetTopInset(subtitle.rectTransform, 325f);
 
             const int columns = 2;
             const float tileWidth = 430f;
@@ -597,7 +600,7 @@ namespace SortFlowKit
             lostScoreText = CreateText("LostScore", overlayImage.transform, "SORTED  00 / 00", new Vector2(0f, 75f), new Vector2(800f, 72f), 38f, SortPalette.Background, FontStyles.Bold);
             CreateText("LostHint", overlayImage.transform, "The belt filled up. Clear items before it jams.", new Vector2(0f, -20f), new Vector2(880f, 64f), 26f, SortPalette.Background, FontStyles.Normal);
             CreateButton(overlayImage.transform, "RestartButton", "TRY AGAIN", new Vector2(0f, -150f), new Vector2(360f, 100f), SortPalette.Accent, RestartRun);
-            CreateButton(overlayImage.transform, "LostLevelSelectButton", "LEVEL SELECT", new Vector2(0f, -275f), new Vector2(360f, 92f), SortPalette.Panel, OpenLevelSelect);
+            CreateButton(overlayImage.transform, "LostLevelSelectButton", "LEVEL SELECT", new Vector2(0f, -520f), new Vector2(360f, 92f), SortPalette.Panel, OpenLevelSelect);
 
             lostOverlay.SetActive(false);
         }
@@ -614,7 +617,7 @@ namespace SortFlowKit
             wonDetailsText = CreateText("WonDetails", overlayImage.transform, "SCORE  0\nMISTAKES  0     TIME  0s", new Vector2(0f, -15f), new Vector2(900f, 112f), 30f, SortPalette.Background, FontStyles.Bold);
             nextLevelButton = CreateButton(overlayImage.transform, "NextLevelButton", "NEXT LEVEL", new Vector2(0f, -165f), new Vector2(360f, 100f), SortPalette.Accent, StartNextLevel);
             CreateButton(overlayImage.transform, "WonReplayButton", "PLAY AGAIN", new Vector2(0f, -285f), new Vector2(360f, 92f), SortPalette.Panel, RestartRun);
-            CreateButton(overlayImage.transform, "WonLevelSelectButton", "LEVEL SELECT", new Vector2(0f, -400f), new Vector2(360f, 92f), SortPalette.Panel, OpenLevelSelect);
+            CreateButton(overlayImage.transform, "WonLevelSelectButton", "LEVEL SELECT", new Vector2(0f, -520f), new Vector2(360f, 92f), SortPalette.Panel, OpenLevelSelect);
 
             wonOverlay.SetActive(false);
         }
@@ -817,6 +820,11 @@ namespace SortFlowKit
             }
 
             State = newState;
+            if (gameplayLevelSelectButton != null)
+            {
+                gameplayLevelSelectButton.SetActive(State != SortRunState.Lost && State != SortRunState.Won);
+            }
+
             StateChanged?.Invoke(State);
             if (State == SortRunState.Lost)
             {
@@ -1001,6 +1009,14 @@ namespace SortFlowKit
             rectTransform.pivot = new Vector2(0.5f, 0.5f);
             rectTransform.offsetMin = Vector2.zero;
             rectTransform.offsetMax = Vector2.zero;
+        }
+
+        private static void SetTopInset(RectTransform rectTransform, float inset)
+        {
+            rectTransform.anchorMin = new Vector2(0.5f, 1f);
+            rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            rectTransform.anchoredPosition = new Vector2(0f, -inset);
         }
     }
 }

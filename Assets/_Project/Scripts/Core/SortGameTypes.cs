@@ -19,7 +19,9 @@ namespace SortFlowKit
 
     public enum SortRunState
     {
+        Menu,
         Playing,
+        Won,
         Lost
     }
 

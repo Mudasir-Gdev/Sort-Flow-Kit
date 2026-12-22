@@ -8,7 +8,7 @@ do not keep a second description anywhere else.
 - One-line description: A Unity Universal 2D template kit for conveyor sorting and merge puzzle games.
 - Owner: Mudasir (SteadySnail)
 - Created: 2026-12-20
-- Status: In development (playable conveyor-sort core with 10 data-driven levels, saved progression, and a persistent merge-meta layer)
+- Status: In development (10 data-driven levels, saved progression, merge meta, boosters, and an in-game shop)
 
 ## Player / user
 - Who it is for: Unity developers and puzzle-game creators using the kit.
@@ -23,15 +23,17 @@ do not keep a second description anywhere else.
 
 ## Architecture map
 - Main scenes: `Assets/_Project/Scenes/Main.unity` (entry scene with a 1080 x 1920 Screen Space Overlay Canvas and the GameManager controller); `Assets/Scenes/SampleScene.unity` remains the original starter scene.
-- Main scripts / systems (path -> job): `Assets/_Project/Scripts/Core/SortGameTypes.cs` (shape/color/state enums and palette); `SortLevelDefinition.cs` and `SortLevelCatalog.cs` (validated ScriptableObject level data and ordered catalog); `SortLevelProgress.cs` (PlayerPrefs unlocks, stars, and best scores); `SortMergeConfig.cs` (merge tiers, shapes/colors, rewards, and economy tuning); `SortMergeProgress.cs` (PlayerPrefs inventory, coins, tokens, and idempotent level rewards); `Assets/_Project/Scripts/Gameplay/ConveyorGameController.cs` (runtime menus, finite level loop, sorting, pooling, scoring, and win/loss flow); `Assets/_Project/Scripts/Gameplay/ConveyorItemView.cs` (clickable pooled item); `Assets/_Project/Scripts/UI/ProceduralShapeGraphic.cs` (outlined geometric graphics); `SortMergeBoardScreen.cs` (runtime uGUI merge board); `Assets/_Project/Scripts/UI/SafeAreaFitter.cs` (safe-area layout); `Assets/_Project/Scripts/Editor/StarterSortLevelAssets.cs` (editor command to generate starter data).
-- Save data (what, where): Highest unlocked level, maximum stars, and best score per level are saved with `PlayerPrefs` under the `SortFlowKit.Progress.*` keys. Merge inventory by tier, coins, tokens, initialization state, and the number of stars already rewarded per level are saved under `SortFlowKit.Merge.*`.
+- Main scripts / systems (path -> job): `Assets/_Project/Scripts/Core/SortGameTypes.cs` (shape/color/state enums and palette); `SortLevelDefinition.cs` and `SortLevelCatalog.cs` (validated ScriptableObject level data and ordered catalog); `SortLevelProgress.cs` (PlayerPrefs unlocks, stars, and best scores); `SortMergeConfig.cs` (merge tiers, booster tuning, rewards, and economy values); `SortMergeProgress.cs` (PlayerPrefs inventory, currencies, booster counts, and idempotent level rewards); `Assets/_Project/Scripts/Gameplay/ConveyorGameController.cs` (menus, level loop, sorting, pooling, boosters, scoring, and win/loss flow); `Assets/_Project/Scripts/Gameplay/ConveyorItemView.cs` (clickable pooled item); `Assets/_Project/Scripts/UI/ProceduralShapeGraphic.cs` (outlined geometric graphics); `SortMergeBoardScreen.cs` (runtime uGUI merge board); `SortBoosterShopScreen.cs` (runtime coin/token booster shop); `Assets/_Project/Scripts/UI/SafeAreaFitter.cs` (safe-area layout); `Assets/_Project/Scripts/Editor/StarterSortLevelAssets.cs` (editor command to generate starter data).
+- Save data (what, where): Highest unlocked level, maximum stars, and best score per level are saved with `PlayerPrefs` under `SortFlowKit.Progress.*`. Merge inventory, coins, tokens, initialization state, and stars already rewarded per level are saved under `SortFlowKit.Merge.*`. Booster initialization and owned counts use separate `SortFlowKit.Boosters.*` keys.
 - Level / content data (format, where): `SortLevelDefinition` ScriptableObjects in `Assets/_Project/Resources/SortLevels/Levels/` define available shapes/colors, item count, belt speed, bin colors/count, and target time. `SortLevelCatalog.asset` orders and validates the 10 starter levels for Resources loading.
 
 ## Merge economy
 - `SortMergeConfig` is the central reskin/tuning class. Its five tiers are Pip (circle/coral), Pebble (square/blue), Stone (triangle/yellow), Crystal (circle/blue), and Crown (triangle/coral).
 - A merge consumes two items of one tier, creates one of the next tier, and awards that tier's configured merge coins: 5, 15, 40, and 100 coins for tiers 2–5.
 - A new star on a level grants 25 coins, one token, and two tier-1 starter items. Replaying a level at the same or lower star count grants no duplicate reward; a better result grants only the newly earned stars' rewards.
-- A new save starts with two tier-1 items. The level-select screen opens the merge board; its Back button returns to level select. There are no purchases or other online/economy services.
+- A new save starts with two tier-1 items. The level-select screen opens the merge board; its Back button returns to level select. The kit has no real-money purchases, ads, or online features.
+- Each booster starts with one use. Slow Belt halves belt advancement for 10 seconds; Clear Colour removes the most common belt colour and awards 100 points per item; Shuffle Belt reorders occupied belt slots. The shop prices are 50/75/50 coins, and a 3-token bundle adds three of each booster. These values live in `SortMergeConfig`.
+- The booster shop uses only earned in-game currencies.
 
 ## Art, audio, assets
 - Style: Flat, outlined geometry on warm neutral and slate surfaces, with teal accents and coral, blue, and yellow item/bin colors.
@@ -47,6 +49,7 @@ do not keep a second description anywhere else.
 - 2026-12-20 — Use procedural geometric shapes and the neutral/slate, coral, blue, yellow, and teal palette for the sorting core; no art assets were requested.
 - 2026-12-21 — Use finite ScriptableObject-driven levels; award 1–3 stars from mistakes and completion time, save progress with PlayerPrefs, and unlock the next level on completion.
 - 2026-12-21 — Add a persistent, reskinnable five-tier merge board; merge equal tiers, reward newly earned level stars, and save inventory/currencies with PlayerPrefs.
+- 2026-12-22 — Add three configurable boosters and a persistent coin/token shop; preserve existing level and merge progress.
 
 ## Do not touch / known constraints
 - Keep Unity-generated folders and editor output out of source control.
@@ -54,5 +57,5 @@ do not keep a second description anywhere else.
 
 ## How to run & test
 - Open: Open this project with Unity 6000.5.0f1.
-- Play: Open `Assets/_Project/Scenes/Main.unity` and enter Play Mode. From level select, open Merge Board to inspect inventory and currencies; tap a tier row marked MERGE when it has at least two items. Back returns to level select. Complete an unlocked level to earn stars and the configured one-time-per-new-star rewards, then use Next Level to continue; leaving the belt unsorted until it fills causes a loss.
+- Play: Open `Assets/_Project/Scenes/Main.unity` and enter Play Mode. From level select, open Booster Shop to buy boosters with coins or the token bundle, then select a level and use the HUD boosters; use Merge Board to inspect or merge inventory. Complete levels to earn stars and one-time rewards, or leave items unsorted until the belt jams.
 - Build: Target platforms and build configuration: TODO: confirm.

@@ -7,6 +7,7 @@ namespace SortFlowKit
     {
         private ConveyorGameController owner;
         private bool hasClickHandler;
+        private int animationVersion;
 
         public RectTransform RectTransform { get; private set; }
         public ProceduralShapeGraphic ShapeGraphic { get; private set; }
@@ -49,6 +50,7 @@ namespace SortFlowKit
 
         public void SetItem(SortShape shape, SortColor itemColor, int slotIndex, float size)
         {
+            CancelAnimations();
             Shape = shape;
             ItemColor = itemColor;
             SlotIndex = slotIndex;
@@ -78,8 +80,24 @@ namespace SortFlowKit
             RectTransform.localScale = selected ? Vector3.one * 1.08f : Vector3.one;
         }
 
+        public int BeginAnimation()
+        {
+            return ++animationVersion;
+        }
+
+        public bool IsAnimationCurrent(int version)
+        {
+            return animationVersion == version;
+        }
+
+        public void CancelAnimations()
+        {
+            animationVersion++;
+        }
+
         public void PrepareForPool()
         {
+            CancelAnimations();
             IsResolving = false;
             Button.interactable = true;
             CanvasGroup.alpha = 1f;

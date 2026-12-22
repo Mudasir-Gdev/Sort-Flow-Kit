@@ -26,6 +26,8 @@ namespace SortFlowKit
         private const string TokensKey = "SortFlowKit.Merge.Tokens";
         private const string InventoryKeyPrefix = "SortFlowKit.Merge.Inventory.Tier";
         private const string RewardStarsKeyPrefix = "SortFlowKit.Merge.LevelRewardStars.";
+        private const string BoostersInitializedKey = "SortFlowKit.Boosters.Initialized";
+        private const string BoosterCountKeyPrefix = "SortFlowKit.Boosters.Count.";
 
         public static int Coins
         {
@@ -50,6 +52,63 @@ namespace SortFlowKit
             ValidateTier(tier);
             EnsureInitialized();
             return Mathf.Max(0, PlayerPrefs.GetInt(InventoryKey(tier), 0));
+        }
+
+        public static int BoosterCount(SortBooster booster)
+        {
+            EnsureBoostersInitialized();
+            return Mathf.Max(0, PlayerPrefs.GetInt(BoosterCountKey(booster), 0));
+        }
+
+        public static bool TryConsumeBooster(SortBooster booster)
+        {
+            int count = BoosterCount(booster);
+            if (count < 1)
+            {
+                return false;
+            }
+
+            PlayerPrefs.SetInt(BoosterCountKey(booster), count - 1);
+            PlayerPrefs.Save();
+            return true;
+        }
+
+        public static bool TryPurchaseBoosterForCoins(SortBooster booster)
+        {
+            int price = SortMergeConfig.BoosterCoinPrice(booster);
+            int currentCoins = Coins;
+            if (currentCoins < price)
+            {
+                return false;
+            }
+
+            PlayerPrefs.SetInt(CoinsKey, currentCoins - price);
+            PlayerPrefs.SetInt(BoosterCountKey(booster), BoosterCount(booster) + 1);
+            PlayerPrefs.Save();
+            return true;
+        }
+
+        public static bool TryPurchaseBoosterBundleForTokens()
+        {
+            EnsureBoostersInitialized();
+            int currentTokens = Tokens;
+            if (currentTokens < SortMergeConfig.TokenBoosterBundleCost)
+            {
+                return false;
+            }
+
+            PlayerPrefs.SetInt(TokensKey, currentTokens - SortMergeConfig.TokenBoosterBundleCost);
+            PlayerPrefs.SetInt(
+                BoosterCountKey(SortBooster.SlowBelt),
+                BoosterCount(SortBooster.SlowBelt) + SortMergeConfig.TokenBundleBoosterCount(SortBooster.SlowBelt));
+            PlayerPrefs.SetInt(
+                BoosterCountKey(SortBooster.ClearColour),
+                BoosterCount(SortBooster.ClearColour) + SortMergeConfig.TokenBundleBoosterCount(SortBooster.ClearColour));
+            PlayerPrefs.SetInt(
+                BoosterCountKey(SortBooster.ShuffleBelt),
+                BoosterCount(SortBooster.ShuffleBelt) + SortMergeConfig.TokenBundleBoosterCount(SortBooster.ShuffleBelt));
+            PlayerPrefs.Save();
+            return true;
         }
 
         public static SortMergeReward ClaimLevelRewards(int levelNumber, int stars)
@@ -117,6 +176,33 @@ namespace SortFlowKit
 
             PlayerPrefs.SetInt(InitializedKey, 1);
             PlayerPrefs.Save();
+        }
+
+        private static void EnsureBoostersInitialized()
+        {
+            if (PlayerPrefs.GetInt(BoostersInitializedKey, 0) == 1)
+            {
+                return;
+            }
+
+            PlayerPrefs.SetInt(BoosterCountKey(SortBooster.SlowBelt), SortMergeConfig.StartingBoosterCount(SortBooster.SlowBelt));
+            PlayerPrefs.SetInt(BoosterCountKey(SortBooster.ClearColour), SortMergeConfig.StartingBoosterCount(SortBooster.ClearColour));
+            PlayerPrefs.SetInt(BoosterCountKey(SortBooster.ShuffleBelt), SortMergeConfig.StartingBoosterCount(SortBooster.ShuffleBelt));
+            PlayerPrefs.SetInt(BoostersInitializedKey, 1);
+            PlayerPrefs.Save();
+        }
+
+        private static string BoosterCountKey(SortBooster booster)
+        {
+            switch (booster)
+            {
+                case SortBooster.SlowBelt:
+                case SortBooster.ClearColour:
+                case SortBooster.ShuffleBelt:
+                    return BoosterCountKeyPrefix + booster;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(booster), booster, null);
+            }
         }
 
         private static void ValidateTier(int tier)

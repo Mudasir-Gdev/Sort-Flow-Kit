@@ -25,6 +25,13 @@ namespace SortFlowKit
         Lost
     }
 
+    public enum SortBooster
+    {
+        SlowBelt,
+        ClearColour,
+        ShuffleBelt
+    }
+
     public static class SortPalette
     {
         public static readonly Color32 Background = new Color32(246, 244, 239, 255);

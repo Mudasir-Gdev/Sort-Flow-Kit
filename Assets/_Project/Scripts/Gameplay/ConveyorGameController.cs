@@ -16,6 +16,13 @@ namespace SortFlowKit
         private const float TitleY = 860f;
         private const string CatalogResourcePath = "SortLevels/SortLevelCatalog";
 
+        private static readonly SortBooster[] availableBoosters =
+        {
+            SortBooster.SlowBelt,
+            SortBooster.ClearColour,
+            SortBooster.ShuffleBelt
+        };
+
         [SerializeField] private Canvas targetCanvas;
         [SerializeField, Min(3)] private int beltCapacity = 6;
         [SerializeField, Min(0.25f)] private float spawnInterval = 1.15f;
@@ -43,12 +50,17 @@ namespace SortFlowKit
         private SortLevelCatalog levelCatalog;
         private SortLevelDefinition currentLevel;
         private SortMergeBoardScreen mergeBoardScreen;
+        private SortBoosterShopScreen boosterShopScreen;
+        private readonly Button[] boosterButtons = new Button[3];
+        private readonly TMP_Text[] boosterLabels = new TMP_Text[3];
         private ConveyorItemView[] beltSlots;
         private Queue<ConveyorItemView> itemPool;
         private ConveyorItemView selectedItem;
         private float spawnTimer;
         private float advanceTimer;
         private float elapsedSeconds;
+        private float baseAdvanceInterval;
+        private float slowBeltRemaining;
         private float slotSpacing;
         private float firstSlotX;
         private float itemSize;
@@ -56,6 +68,8 @@ namespace SortFlowKit
         private int currentLevelNumber;
         private int spawnedItems;
         private int currentScore;
+        private int runBonusScore;
+        private int lastSlowBeltDisplaySeconds = -1;
         private bool initialized;
 
         public SortRunState State { get; private set; } = SortRunState.Menu;
@@ -101,6 +115,7 @@ namespace SortFlowKit
             CreateLostOverlay();
             CreateWonOverlay();
             mergeBoardScreen = new SortMergeBoardScreen(safeAreaRoot, OpenLevelSelect);
+            boosterShopScreen = new SortBoosterShopScreen(safeAreaRoot, OpenLevelSelect);
             initialized = true;
             OpenLevelSelect();
         }
@@ -114,6 +129,7 @@ namespace SortFlowKit
 
             elapsedSeconds += Time.deltaTime;
             UpdateRunDetails();
+            UpdateSlowBeltTimer();
             spawnTimer += Time.deltaTime;
             advanceTimer += Time.deltaTime;
 
@@ -249,6 +265,189 @@ namespace SortFlowKit
             StartCoroutine(SortItem(item, binColor));
         }
 
+        public bool UseSlowBeltBooster()
+        {
+            if (State != SortRunState.Playing || !SortMergeProgress.TryConsumeBooster(SortBooster.SlowBelt))
+            {
+                if (State == SortRunState.Playing)
+                {
+                    statusText.text = "No Slow Belt boosters left.";
+                }
+
+                RefreshBoosterHud();
+                return false;
+            }
+
+            slowBeltRemaining = SortMergeConfig.SlowBeltDurationSeconds;
+            advanceInterval = baseAdvanceInterval * 2f;
+            lastSlowBeltDisplaySeconds = -1;
+            UpdateSlowBeltTimer();
+            RefreshBoosterHud();
+            return true;
+        }
+
+        public bool UseClearColourBooster()
+        {
+            if (State != SortRunState.Playing)
+            {
+                return false;
+            }
+
+            int[] colourCounts = new int[Enum.GetValues(typeof(SortColor)).Length];
+            int availableItems = 0;
+            for (int i = 0; i < beltSlots.Length; i++)
+            {
+                ConveyorItemView item = beltSlots[i];
+                if (item != null && !item.IsResolving)
+                {
+                    colourCounts[(int)item.ItemColor]++;
+                    availableItems++;
+                }
+            }
+
+            if (availableItems == 0)
+            {
+                statusText.text = "No belt items are ready to clear.";
+                return false;
+            }
+
+            int mostCommonCount = 0;
+            for (int i = 0; i < colourCounts.Length; i++)
+            {
+                mostCommonCount = Mathf.Max(mostCommonCount, colourCounts[i]);
+            }
+
+            SortColor mostCommonColour = SortColor.Coral;
+            for (int i = 0; i < beltSlots.Length; i++)
+            {
+                ConveyorItemView item = beltSlots[i];
+                if (item != null && !item.IsResolving && colourCounts[(int)item.ItemColor] == mostCommonCount)
+                {
+                    mostCommonColour = item.ItemColor;
+                    break;
+                }
+            }
+
+            List<ConveyorItemView> itemsToClear = new List<ConveyorItemView>(mostCommonCount);
+            for (int i = 0; i < beltSlots.Length; i++)
+            {
+                ConveyorItemView item = beltSlots[i];
+                if (item != null && !item.IsResolving && item.ItemColor == mostCommonColour)
+                {
+                    itemsToClear.Add(item);
+                }
+            }
+
+            if (!SortMergeProgress.TryConsumeBooster(SortBooster.ClearColour))
+            {
+                statusText.text = "No Clear Colour boosters left.";
+                RefreshBoosterHud();
+                return false;
+            }
+
+            for (int i = 0; i < itemsToClear.Count; i++)
+            {
+                ConveyorItemView item = itemsToClear[i];
+                int slot = item.SlotIndex;
+                if (selectedItem == item)
+                {
+                    selectedItem = null;
+                }
+
+                item.SetSelected(false);
+                item.SetResolving(true);
+                item.CancelAnimations();
+                beltSlots[slot] = null;
+                activeItemCount--;
+                SortedItems++;
+                ReturnItem(item);
+            }
+
+            int pointsAwarded = itemsToClear.Count * SortMergeConfig.ClearColourScorePerItem;
+            runBonusScore += pointsAwarded;
+            UpdateScoreText();
+            ScoreChanged?.Invoke(SortedItems);
+            statusText.text = "Cleared " + itemsToClear.Count + " " + SortPalette.NameOf(mostCommonColour) + " items  +" + pointsAwarded + " SCORE.";
+            RefreshBoosterHud();
+
+            if (SortedItems >= currentLevel.TotalItemCount)
+            {
+                CompleteLevel();
+            }
+
+            return true;
+        }
+
+        public bool UseShuffleBeltBooster()
+        {
+            if (State != SortRunState.Playing)
+            {
+                return false;
+            }
+
+            List<int> occupiedSlots = new List<int>();
+            List<ConveyorItemView> items = new List<ConveyorItemView>();
+            for (int i = 0; i < beltSlots.Length; i++)
+            {
+                if (beltSlots[i] != null && !beltSlots[i].IsResolving)
+                {
+                    occupiedSlots.Add(i);
+                    items.Add(beltSlots[i]);
+                }
+            }
+
+            if (items.Count < 2)
+            {
+                statusText.text = "At least two belt items are needed to shuffle.";
+                return false;
+            }
+
+            if (!SortMergeProgress.TryConsumeBooster(SortBooster.ShuffleBelt))
+            {
+                statusText.text = "No Shuffle Belt boosters left.";
+                RefreshBoosterHud();
+                return false;
+            }
+
+            for (int i = items.Count - 1; i > 0; i--)
+            {
+                int swapIndex = UnityEngine.Random.Range(0, i + 1);
+                ConveyorItemView item = items[i];
+                items[i] = items[swapIndex];
+                items[swapIndex] = item;
+            }
+
+            bool orderChanged = false;
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i] != beltSlots[occupiedSlots[i]])
+                {
+                    orderChanged = true;
+                    break;
+                }
+            }
+
+            if (!orderChanged)
+            {
+                ConveyorItemView item = items[0];
+                items[0] = items[1];
+                items[1] = item;
+            }
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                int slot = occupiedSlots[i];
+                ConveyorItemView item = items[i];
+                beltSlots[slot] = item;
+                item.SetSlotIndex(slot);
+                StartCoroutine(MoveTo(item, GetSlotPosition(slot), travelDuration));
+            }
+
+            statusText.text = "Belt shuffled.";
+            RefreshBoosterHud();
+            return true;
+        }
+
         public void RestartRun()
         {
             if (!initialized || currentLevelNumber < 1)
@@ -272,6 +471,7 @@ namespace SortFlowKit
             }
 
             mergeBoardScreen?.Close();
+            boosterShopScreen?.Close();
             StopAllCoroutines();
             for (int i = 0; i < beltSlots.Length; i++)
             {
@@ -290,10 +490,14 @@ namespace SortFlowKit
             WrongSorts = 0;
             spawnedItems = 0;
             currentScore = 0;
+            runBonusScore = 0;
             spawnTimer = 0f;
             advanceTimer = 0f;
             elapsedSeconds = 0f;
-            advanceInterval = 1f / currentLevel.BeltSpeed;
+            baseAdvanceInterval = 1f / currentLevel.BeltSpeed;
+            advanceInterval = baseAdvanceInterval;
+            slowBeltRemaining = 0f;
+            lastSlowBeltDisplaySeconds = -1;
             activeBinColors = currentLevel.BinColors;
             CreateBins();
             levelTitleText.text = "LEVEL " + currentLevelNumber.ToString("00");
@@ -306,6 +510,7 @@ namespace SortFlowKit
             UpdateRunDetails();
             ScoreChanged?.Invoke(SortedItems);
             SetState(SortRunState.Playing);
+            RefreshBoosterHud();
             return true;
         }
 
@@ -317,6 +522,7 @@ namespace SortFlowKit
             }
 
             mergeBoardScreen?.Close();
+            boosterShopScreen?.Close();
             StopAllCoroutines();
             for (int i = 0; i < beltSlots.Length; i++)
             {
@@ -343,8 +549,21 @@ namespace SortFlowKit
                 return;
             }
 
+            boosterShopScreen?.Close();
             levelSelectRoot.gameObject.SetActive(false);
             mergeBoardScreen.Open();
+        }
+
+        public void OpenBoosterShop()
+        {
+            if (!initialized || State != SortRunState.Menu || boosterShopScreen == null)
+            {
+                return;
+            }
+
+            mergeBoardScreen?.Close();
+            levelSelectRoot.gameObject.SetActive(false);
+            boosterShopScreen.Open();
         }
 
         public void StartNextLevel()
@@ -425,6 +644,7 @@ namespace SortFlowKit
             scoreText = CreateText("Score", gameplayRoot, "SORTED  00 / 00", new Vector2(0f, 625f), new Vector2(720f, 68f), 38f, SortPalette.Ink, FontStyles.Bold);
             runDetailsText = CreateText("RunDetails", gameplayRoot, "MISTAKES  0     TIME  0s", new Vector2(0f, 555f), new Vector2(800f, 52f), 27f, SortPalette.MutedInk, FontStyles.Bold);
             CreateText("Instructions", gameplayRoot, "TAP A SHAPE, THEN MATCH ITS COLOR BELOW", new Vector2(0f, 470f), new Vector2(940f, 54f), 28f, SortPalette.MutedInk, FontStyles.Normal);
+            CreateBoosterHud();
 
             ConfigureBeltLayout();
             CreateBeltVisuals();
@@ -433,6 +653,92 @@ namespace SortFlowKit
             gameplayLevelSelectButton = CreateButton(gameplayRoot, "LevelSelectButton", "LEVEL SELECT", new Vector2(0f, -650f), new Vector2(360f, 96f), SortPalette.Panel, OpenLevelSelect);
             levelSelectRoot.gameObject.SetActive(true);
             gameplayRoot.gameObject.SetActive(false);
+        }
+
+        private void CreateBoosterHud()
+        {
+            const float buttonWidth = 300f;
+            const float buttonHeight = 82f;
+            for (int i = 0; i < availableBoosters.Length; i++)
+            {
+                SortBooster booster = availableBoosters[i];
+                float x = (i - 1) * 320f;
+                GameObject buttonObject = CreateProceduralButton(
+                    booster + "BoosterButton",
+                    gameplayRoot,
+                    SortPalette.Panel,
+                    new Vector2(x, 370f),
+                    new Vector2(buttonWidth, buttonHeight));
+                Button button = buttonObject.GetComponent<Button>();
+                button.onClick.AddListener(() => UseBooster(booster));
+                boosterButtons[i] = button;
+                boosterLabels[i] = CreateText(
+                    "BoosterLabel",
+                    buttonObject.transform,
+                    SortMergeConfig.BoosterName(booster).ToUpperInvariant() + "  x0",
+                    Vector2.zero,
+                    new Vector2(buttonWidth - 16f, buttonHeight - 8f),
+                    18f,
+                    SortPalette.Ink,
+                    FontStyles.Bold);
+            }
+
+            RefreshBoosterHud();
+        }
+
+        private void UseBooster(SortBooster booster)
+        {
+            switch (booster)
+            {
+                case SortBooster.SlowBelt:
+                    UseSlowBeltBooster();
+                    break;
+                case SortBooster.ClearColour:
+                    UseClearColourBooster();
+                    break;
+                case SortBooster.ShuffleBelt:
+                    UseShuffleBeltBooster();
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(booster), booster, null);
+            }
+        }
+
+        private void RefreshBoosterHud()
+        {
+            for (int i = 0; i < availableBoosters.Length; i++)
+            {
+                if (boosterButtons[i] == null)
+                {
+                    continue;
+                }
+
+                int count = SortMergeProgress.BoosterCount(availableBoosters[i]);
+                boosterLabels[i].text = SortMergeConfig.BoosterName(availableBoosters[i]).ToUpperInvariant() + "  x" + count;
+                boosterButtons[i].interactable = count > 0 && State == SortRunState.Playing;
+            }
+        }
+
+        private void UpdateSlowBeltTimer()
+        {
+            if (slowBeltRemaining <= 0f)
+            {
+                return;
+            }
+
+            slowBeltRemaining = Mathf.Max(0f, slowBeltRemaining - Time.deltaTime);
+            int remainingSeconds = Mathf.CeilToInt(slowBeltRemaining);
+            if (remainingSeconds == 0)
+            {
+                advanceInterval = baseAdvanceInterval;
+                lastSlowBeltDisplaySeconds = -1;
+                statusText.text = "Slow Belt ended.";
+            }
+            else if (remainingSeconds != lastSlowBeltDisplaySeconds)
+            {
+                lastSlowBeltDisplaySeconds = remainingSeconds;
+                statusText.text = "SLOW BELT  " + remainingSeconds + "s";
+            }
         }
 
         private void ConfigureBeltLayout()
@@ -482,7 +788,7 @@ namespace SortFlowKit
                 Destroy(binRoot.GetChild(i).gameObject);
             }
 
-            CreateText("BinHeading", binRoot, "COLOR BINS", new Vector2(0f, 175f), new Vector2(800f, 55f), 30f, SortPalette.Ink, FontStyles.Bold);
+            CreateText("BinHeading", binRoot, "COLOR BINS", new Vector2(0f, 240f), new Vector2(800f, 55f), 30f, SortPalette.Ink, FontStyles.Bold);
             int count = activeBinColors.Length;
             binTargets = new RectTransform[count];
             float binWidth = Mathf.Min(236f, (gameplayRoot.rect.width - 120f - 28f * (count - 1)) / count);
@@ -546,7 +852,8 @@ namespace SortFlowKit
                 CreateLevelButton(levelSelectRoot, levelNumber, position, new Vector2(tileWidth, tileHeight));
             }
 
-            CreateButton(levelSelectRoot, "MergeBoardButton", "MERGE BOARD", new Vector2(0f, -395f), new Vector2(360f, 92f), SortPalette.Accent, OpenMergeBoard);
+            CreateButton(levelSelectRoot, "MergeBoardButton", "MERGE BOARD", new Vector2(-165f, -395f), new Vector2(310f, 92f), SortPalette.Accent, OpenMergeBoard);
+            CreateButton(levelSelectRoot, "BoosterShopButton", "BOOSTER SHOP", new Vector2(165f, -395f), new Vector2(310f, 92f), SortPalette.Panel, OpenBoosterShop);
             CreateText("MenuFooter", levelSelectRoot, "SORT THE SHAPES. KEEP THE BELT MOVING.", new Vector2(0f, -570f), new Vector2(940f, 56f), 26f, SortPalette.MutedInk, FontStyles.Bold);
         }
 
@@ -607,33 +914,35 @@ namespace SortFlowKit
 
         private void CreateLostOverlay()
         {
-            Image overlayImage = CreateImage("LostOverlay", gameplayRoot, new Color32(SortPalette.Ink.r, SortPalette.Ink.g, SortPalette.Ink.b, 225), true, false);
-            lostOverlay = overlayImage.gameObject;
-            Stretch(overlayImage.rectTransform);
-            overlayImage.raycastTarget = true;
+            RectTransform overlayRoot = CreateRect("LostOverlay", gameplayRoot);
+            Stretch(overlayRoot);
+            lostOverlay = overlayRoot.gameObject;
+            CreateImage("LostBackdrop", overlayRoot, new Color32(SortPalette.Ink.r, SortPalette.Ink.g, SortPalette.Ink.b, 255), true, true);
 
-            CreateText("LostTitle", overlayImage.transform, "BELT JAMMED", new Vector2(0f, 180f), new Vector2(900f, 90f), 56f, SortPalette.Coral, FontStyles.Bold);
-            lostScoreText = CreateText("LostScore", overlayImage.transform, "SORTED  00 / 00", new Vector2(0f, 75f), new Vector2(800f, 72f), 38f, SortPalette.Background, FontStyles.Bold);
-            CreateText("LostHint", overlayImage.transform, "The belt filled up. Clear items before it jams.", new Vector2(0f, -20f), new Vector2(880f, 64f), 26f, SortPalette.Background, FontStyles.Normal);
-            CreateButton(overlayImage.transform, "RestartButton", "TRY AGAIN", new Vector2(0f, -150f), new Vector2(360f, 100f), SortPalette.Accent, RestartRun);
-            CreateButton(overlayImage.transform, "LostLevelSelectButton", "LEVEL SELECT", new Vector2(0f, -520f), new Vector2(360f, 92f), SortPalette.Panel, OpenLevelSelect);
+            CreateModalPanel("LostPanel", overlayRoot, new Vector2(900f, 1040f));
+            CreateText("LostTitle", overlayRoot, "BELT JAMMED", new Vector2(0f, 280f), new Vector2(900f, 90f), 56f, SortPalette.Coral, FontStyles.Bold);
+            lostScoreText = CreateText("LostScore", overlayRoot, "SORTED  00 / 00", new Vector2(0f, 120f), new Vector2(800f, 72f), 38f, SortPalette.Ink, FontStyles.Bold);
+            CreateText("LostHint", overlayRoot, "The belt filled up. Clear items before it jams.", new Vector2(0f, 20f), new Vector2(880f, 64f), 26f, SortPalette.MutedInk, FontStyles.Normal);
+            CreateButton(overlayRoot, "RestartButton", "TRY AGAIN", new Vector2(0f, -110f), new Vector2(360f, 100f), SortPalette.Accent, RestartRun);
+            CreateButton(overlayRoot, "LostLevelSelectButton", "LEVEL SELECT", new Vector2(0f, -250f), new Vector2(360f, 92f), SortPalette.Panel, OpenLevelSelect);
 
             lostOverlay.SetActive(false);
         }
 
         private void CreateWonOverlay()
         {
-            Image overlayImage = CreateImage("WonOverlay", gameplayRoot, new Color32(SortPalette.Ink.r, SortPalette.Ink.g, SortPalette.Ink.b, 225), true, false);
-            wonOverlay = overlayImage.gameObject;
-            Stretch(overlayImage.rectTransform);
-            overlayImage.raycastTarget = true;
+            RectTransform overlayRoot = CreateRect("WonOverlay", gameplayRoot);
+            Stretch(overlayRoot);
+            wonOverlay = overlayRoot.gameObject;
+            CreateImage("WonBackdrop", overlayRoot, new Color32(SortPalette.Ink.r, SortPalette.Ink.g, SortPalette.Ink.b, 255), true, true);
 
-            CreateText("WonTitle", overlayImage.transform, "LEVEL COMPLETE", new Vector2(0f, 215f), new Vector2(900f, 90f), 54f, SortPalette.Accent, FontStyles.Bold);
-            wonStarsText = CreateText("WonStars", overlayImage.transform, "1 STAR", new Vector2(0f, 100f), new Vector2(800f, 84f), 48f, SortPalette.Yellow, FontStyles.Bold);
-            wonDetailsText = CreateText("WonDetails", overlayImage.transform, "SCORE  0\nMISTAKES  0     TIME  0s", new Vector2(0f, -30f), new Vector2(900f, 160f), 27f, SortPalette.Background, FontStyles.Bold);
-            nextLevelButton = CreateButton(overlayImage.transform, "NextLevelButton", "NEXT LEVEL", new Vector2(0f, -205f), new Vector2(360f, 100f), SortPalette.Accent, StartNextLevel);
-            CreateButton(overlayImage.transform, "WonReplayButton", "PLAY AGAIN", new Vector2(0f, -325f), new Vector2(360f, 92f), SortPalette.Panel, RestartRun);
-            CreateButton(overlayImage.transform, "WonLevelSelectButton", "LEVEL SELECT", new Vector2(0f, -520f), new Vector2(360f, 92f), SortPalette.Panel, OpenLevelSelect);
+            CreateModalPanel("WonPanel", overlayRoot, new Vector2(920f, 1120f));
+            CreateText("WonTitle", overlayRoot, "LEVEL COMPLETE", new Vector2(0f, 430f), new Vector2(900f, 90f), 54f, SortPalette.Accent, FontStyles.Bold);
+            wonStarsText = CreateText("WonStars", overlayRoot, "1 STAR", new Vector2(0f, 280f), new Vector2(800f, 84f), 48f, SortPalette.Yellow, FontStyles.Bold);
+            wonDetailsText = CreateText("WonDetails", overlayRoot, "SCORE  0\nMISTAKES  0     TIME  0s", new Vector2(0f, 100f), new Vector2(880f, 220f), 25f, SortPalette.Ink, FontStyles.Bold);
+            nextLevelButton = CreateButton(overlayRoot, "NextLevelButton", "NEXT LEVEL", new Vector2(0f, -70f), new Vector2(360f, 100f), SortPalette.Accent, StartNextLevel);
+            CreateButton(overlayRoot, "WonReplayButton", "PLAY AGAIN", new Vector2(0f, -200f), new Vector2(360f, 92f), SortPalette.Panel, RestartRun);
+            CreateButton(overlayRoot, "WonLevelSelectButton", "LEVEL SELECT", new Vector2(0f, -330f), new Vector2(360f, 92f), SortPalette.Panel, OpenLevelSelect);
 
             wonOverlay.SetActive(false);
         }
@@ -730,9 +1039,15 @@ namespace SortFlowKit
         private IEnumerator SpawnPop(ConveyorItemView item)
         {
             const float duration = 0.16f;
+            int animationVersion = item.BeginAnimation();
             float elapsed = 0f;
             while (elapsed < duration)
             {
+                if (!item.gameObject.activeInHierarchy || item.IsResolving || !item.IsAnimationCurrent(animationVersion))
+                {
+                    yield break;
+                }
+
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
                 float eased = 1f - Mathf.Pow(1f - t, 3f);
@@ -740,15 +1055,24 @@ namespace SortFlowKit
                 yield return null;
             }
 
-            item.RectTransform.localScale = Vector3.one;
+            if (item.gameObject.activeInHierarchy && !item.IsResolving && item.IsAnimationCurrent(animationVersion))
+            {
+                item.RectTransform.localScale = Vector3.one;
+            }
         }
 
         private IEnumerator MoveTo(ConveyorItemView item, Vector2 target, float duration)
         {
+            int animationVersion = item.BeginAnimation();
             Vector2 start = item.RectTransform.anchoredPosition;
             float elapsed = 0f;
             while (elapsed < duration)
             {
+                if (!item.gameObject.activeInHierarchy || !item.IsAnimationCurrent(animationVersion))
+                {
+                    yield break;
+                }
+
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
                 float eased = 1f - Mathf.Pow(1f - t, 3f);
@@ -756,14 +1080,23 @@ namespace SortFlowKit
                 yield return null;
             }
 
-            item.RectTransform.anchoredPosition = target;
+            if (item.gameObject.activeInHierarchy && item.IsAnimationCurrent(animationVersion))
+            {
+                item.RectTransform.anchoredPosition = target;
+            }
         }
 
         private IEnumerator ShakeAt(ConveyorItemView item, Vector2 center, float duration)
         {
+            int animationVersion = item.BeginAnimation();
             float elapsed = 0f;
             while (elapsed < duration)
             {
+                if (!item.gameObject.activeInHierarchy || !item.IsAnimationCurrent(animationVersion))
+                {
+                    yield break;
+                }
+
                 elapsed += Time.deltaTime;
                 float strength = 1f - Mathf.Clamp01(elapsed / duration);
                 float offset = Mathf.Sin(elapsed * 75f) * 16f * strength;
@@ -771,14 +1104,23 @@ namespace SortFlowKit
                 yield return null;
             }
 
-            item.RectTransform.anchoredPosition = center;
+            if (item.gameObject.activeInHierarchy && item.IsAnimationCurrent(animationVersion))
+            {
+                item.RectTransform.anchoredPosition = center;
+            }
         }
 
         private IEnumerator FadeAndShrink(ConveyorItemView item, float duration)
         {
+            int animationVersion = item.BeginAnimation();
             float elapsed = 0f;
             while (elapsed < duration)
             {
+                if (!item.gameObject.activeInHierarchy || !item.IsAnimationCurrent(animationVersion))
+                {
+                    yield break;
+                }
+
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
                 item.CanvasGroup.alpha = 1f - t;
@@ -786,8 +1128,11 @@ namespace SortFlowKit
                 yield return null;
             }
 
-            item.CanvasGroup.alpha = 0f;
-            item.RectTransform.localScale = Vector3.one * 0.2f;
+            if (item.gameObject.activeInHierarchy && item.IsAnimationCurrent(animationVersion))
+            {
+                item.CanvasGroup.alpha = 0f;
+                item.RectTransform.localScale = Vector3.one * 0.2f;
+            }
         }
 
         private Vector2 GetSlotPosition(int slotIndex)
@@ -841,6 +1186,7 @@ namespace SortFlowKit
                 gameplayLevelSelectButton.SetActive(State != SortRunState.Lost && State != SortRunState.Won);
             }
 
+            RefreshBoosterHud();
             StateChanged?.Invoke(State);
             if (State == SortRunState.Lost)
             {
@@ -875,10 +1221,11 @@ namespace SortFlowKit
                 : WrongSorts <= mistakesForTwoStars && completedIn <= currentLevel.TargetTimeSeconds * 1.5f
                     ? 2
                     : 1;
-            currentScore = Mathf.Max(
+            int levelScore = Mathf.Max(
                 0,
                 currentLevel.TotalItemCount * 100 - WrongSorts * 25 +
                 Mathf.Max(0, Mathf.RoundToInt((currentLevel.TargetTimeSeconds * 1.5f - completedIn) * 5f)));
+            currentScore = levelScore + runBonusScore;
 
             SortLevelProgress.RecordCompletion(currentLevelNumber, stars, currentScore);
             SortMergeReward reward = SortMergeProgress.ClaimLevelRewards(currentLevelNumber, stars);
@@ -886,7 +1233,8 @@ namespace SortFlowKit
             string rewardSummary = reward.HasRewards
                 ? "+" + reward.Coins + " COINS  +" + reward.Tokens + " TOKENS  +" + reward.StarterItems + " STARTER ITEMS"
                 : "REWARDS ALREADY CLAIMED";
-            wonDetailsText.text = "SCORE  " + currentScore + "\nMISTAKES  " + WrongSorts + "     TIME  " + Mathf.FloorToInt(completedIn) + "s\n" + rewardSummary;
+            string bonusSummary = runBonusScore > 0 ? "\nBOOSTER BONUS  +" + runBonusScore : string.Empty;
+            wonDetailsText.text = "SCORE  " + currentScore + bonusSummary + "\nMISTAKES  " + WrongSorts + "     TIME  " + Mathf.FloorToInt(completedIn) + "s\n" + rewardSummary;
             nextLevelButton.SetActive(currentLevelNumber < levelCatalog.Levels.Length);
             UpdateLevelSelect();
             SetState(SortRunState.Won);
@@ -985,6 +1333,16 @@ namespace SortFlowKit
             image.color = color;
             image.raycastTarget = raycastTarget;
             return image;
+        }
+
+        private static Image CreateModalPanel(string name, Transform parent, Vector2 size)
+        {
+            Image panel = CreateImage(name, parent, SortPalette.Panel, false, false);
+            panel.rectTransform.sizeDelta = size;
+            Outline outline = panel.gameObject.AddComponent<Outline>();
+            outline.effectColor = SortPalette.Ink;
+            outline.effectDistance = new Vector2(5f, -5f);
+            return panel;
         }
 
         private static TMP_Text CreateText(

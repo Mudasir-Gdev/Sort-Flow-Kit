@@ -1,12 +1,12 @@
 # HANDOFF.md — live state (update every task)
 
 ## Claim
+- Branch: agent/copilot-boosters-shop
+- Started: 2026-12-22
 - Active agent: None
 - Active task: None
-- Branch: agent/copilot-merge-meta
-- Started: —
 - Last agent: Copilot
-- Last commit: [Copilot] Add persistent merge-meta layer (see git log)
+- Last commit: [Copilot] Add boosters and coin/token shop
 
 ## Done
 - Registered the Unity project with `AGENTS.md`, `PROJECT.md`, `HANDOFF.md`, `.github/muse-instructions.md`, and a Unity `.gitignore`.
@@ -32,34 +32,22 @@
 - Verified next-level progression to level 2, belt-jam loss, and return to level select. After stopping and restarting Play Mode, the tested totals persisted (80 coins, 3 tokens, 6 tier-1 items, 1 tier-2 item).
 - Restored all 12 captured PlayerPrefs keys to their pre-test values and removed the temporary verification scripts.
 - Unity recompile completed without errors. Final Console ground truth: 0 errors, 0 warnings, `compilationFailed=false`; Play Mode stopped and auto-tick disabled.
+- Completed Task 5: added three persistent boosters and a configurable coin/token shop; checked level select, gameplay, win, jam, shop, and Merge Board at 1080 x 1920. Purchases, insufficient funds, booster behavior, win/jam flow, and Play Mode restart persistence passed.
 
 ## Half-done
 - None.
 
 ## Next (in order)
-1. Confirm the target platforms and build configuration.
-2. Verify touch interaction on a target device after the platforms are chosen.
+1. Confirm the target platform and build configuration; then verify touch input on a device.
 
 ## Known bugs / risks
-- Target platforms, build configuration, and any non-procedural content/licensing details remain TODO in `PROJECT.md`.
-- Manual touch interaction on a device has not been tested. Merge-board captures used the Editor's 962 x 487 landscape Game view; portrait rendering was not captured.
-- The project is on Unity 6000.5.0f1; no Editor or package upgrade was made.
-- Editor quality remains Very Low; this setting predates the level-system work.
-- The overlay and merge-board captures used the Editor's 962 x 487 landscape Game view. The level-select title padding was checked against portrait safe-area bounds, but no portrait viewport capture was taken.
+- No Task 5 gameplay or layout bugs found. Manual touch input and target-platform builds remain unverified.
 
 ## How to test current state
-- Open `Assets/_Project/Scenes/Main.unity` and enter Play Mode. Select an unlocked level; tap each moving shape and its matching color bin. Wrong bins return the shape and count as a mistake. Sort every item to see score/stars, then use Next Level or Play Again. Leave items unsorted until the belt fills to see the loss flow.
-- Deterministic Play Mode smoke checks passed for all 10 increasingly difficult definitions, three stars on level 1, two stars on level 2, saved unlocks/stars/best scores and non-regression, next-level flow, wrong-bin recovery/mistake count, full-belt loss, menu flow, and pooled-item recovery. The temporary smoke runner was removed.
-- UI-fix Play Mode checks passed on level 3: normal spawning/advancing caused a jam, sorting 10 items correctly reached the win overlay, and both overlays showed one Level Select button below the color bins. Level select showed a title anchored 170 UI units inside the safe-area top. Temporary test progress was restored.
-- Merge-meta Play Mode checks passed: on a fresh merge save, two tier-1 items merged into one tier-2 item for 5 coins; completing level 1 granted 3 stars and 75 coins, 3 tokens, and 6 starter items once. Next level reached level 2, a full belt caused a jam, and level select reopened.
-- After stopping/restarting Play Mode, merge progress persisted at 80 coins, 3 tokens, 6 tier-1 items, and 1 tier-2 item. All 12 captured PlayerPrefs keys were restored afterward; the temporary `AgentScripts/MergeMeta*.cs` helpers were removed.
-- Unity script recompile succeeded; final Console ground truth: 0 errors, 0 warnings, `compilationFailed=false`. The earlier first-run TMP outline exception was fixed and did not recur; no new errors remained.
-- Final menu capture: `C:\Users\Mudasir\.copilot\session-state\a0111ce3-db99-4527-94a1-450663ddf0d4\files\level-menu-pass-2.png`. Editor Game view was landscape; a portrait-device capture was not performed.
-- Final merge-board capture: `C:\Users\Mudasir\.copilot\session-state\a0111ce3-db99-4527-94a1-450663ddf0d4\files\merge-board-final.png` (962 x 487 landscape).
-- UI captures: `C:\Users\Mudasir\.copilot\session-state\a0111ce3-db99-4527-94a1-450663ddf0d4\files\ui-jam-original-size.png`, `ui-win-original-size.png`, and `ui-menu-original-size.png` (962 x 487 landscape).
-- Play Mode is stopped, `autoTick` is false, and final Console ground truth is 0 errors and 0 warnings.
+- Enter Play Mode in `Assets/_Project/Scenes/Main.unity`; use Booster Shop from level select, buy a booster or token bundle, then start a level and try each HUD button. Clear Colour can sort the remaining items; let an unsorted belt fill to verify jam. Stop and restart Play Mode to confirm saved balances and counts.
 
 ## Agent log (newest first)
+- 2026-12-22 [Copilot] Add boosters and coin/token shop — Added persistent boosters, configurable shop prices/bundle, and portrait-safe UI; verified purchases, insufficient funds, booster effects, win/jam, and saved progress.
 - 2026-12-21 [Copilot] Add persistent merge-meta layer — Added the five-tier merge board, reskinnable economy, star-based rewards, and saved currencies/inventory; verified merging, reward idempotency, level flow, persistence, and a clean Console.
 - 2026-12-21 [Copilot] Fix overlay buttons and level-select safe title padding — Removed duplicated Level Select buttons from modal views, moved modal navigation below bins, and anchored the menu heading to the safe area; Play Mode checks passed.
 - 2026-12-21 [Copilot] Add data-driven level progression — Added 10 ScriptableObject levels, saved progression, level selection, scoring, and win/next/loss flow; Play Mode smoke checks passed.

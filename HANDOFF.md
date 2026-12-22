@@ -1,12 +1,12 @@
 # HANDOFF.md — live state (update every task)
 
 ## Claim
-- Branch: agent/copilot-boosters-shop
+- Branch: agent/copilot-level-editor
 - Started: 2026-12-22
 - Active agent: None
 - Active task: None
 - Last agent: Copilot
-- Last commit: [Copilot] Add boosters and coin/token shop
+- Last commit: [Copilot] Add level editor and validator
 
 ## Done
 - Registered the Unity project with `AGENTS.md`, `PROJECT.md`, `HANDOFF.md`, `.github/muse-instructions.md`, and a Unity `.gitignore`.
@@ -33,20 +33,22 @@
 - Restored all 12 captured PlayerPrefs keys to their pre-test values and removed the temporary verification scripts.
 - Unity recompile completed without errors. Final Console ground truth: 0 errors, 0 warnings, `compilationFailed=false`; Play Mode stopped and auto-tick disabled.
 - Completed Task 5: added three persistent boosters and a configurable coin/token shop; checked level select, gameplay, win, jam, shop, and Merge Board at 1080 x 1920. Purchases, insufficient funds, booster behavior, win/jam flow, and Play Mode restart persistence passed.
+- Completed Task 6A: added an editor for existing level assets and structural validation. Verified edit/reimport, duplication, all 10 levels, missing-bin rejection, cleanup, and a level 1 portrait Play Mode smoke test.
 
 ## Half-done
 - None.
 
 ## Next (in order)
-1. Confirm the target platform and build configuration; then verify touch input on a device.
+1. Add the Task 6B level solver.
 
 ## Known bugs / risks
-- No Task 5 gameplay or layout bugs found. Manual touch input and target-platform builds remain unverified.
+- No Task 6A bugs found. Validation does not prove every random spawn run is winnable.
 
 ## How to test current state
-- Enter Play Mode in `Assets/_Project/Scenes/Main.unity`; use Booster Shop from level select, buy a booster or token bundle, then start a level and try each HUD button. Clear Colour can sort the remaining items; let an unsorted belt fill to verify jam. Stop and restart Play Mode to confirm saved balances and counts.
+- Open **Sort Flow > Level Editor**, edit and save a level, duplicate it, then use Validate Selected / Validate All Levels. Validation does not prove random spawn runs are winnable.
 
 ## Agent log (newest first)
+- 2026-12-22 [Copilot] Add level editor and validator — Added the existing-asset editor and validator; verified persistence, duplicate flow, validation failure handling, and portrait gameplay.
 - 2026-12-22 [Copilot] Add boosters and coin/token shop — Added persistent boosters, configurable shop prices/bundle, and portrait-safe UI; verified purchases, insufficient funds, booster effects, win/jam, and saved progress.
 - 2026-12-21 [Copilot] Add persistent merge-meta layer — Added the five-tier merge board, reskinnable economy, star-based rewards, and saved currencies/inventory; verified merging, reward idempotency, level flow, persistence, and a clean Console.
 - 2026-12-21 [Copilot] Fix overlay buttons and level-select safe title padding — Removed duplicated Level Select buttons from modal views, moved modal navigation below bins, and anchored the menu heading to the safe area; Play Mode checks passed.

@@ -1,12 +1,12 @@
 # HANDOFF.md — live state (update every task)
 
 ## Claim
-- Branch: agent/copilot-level-editor
-- Started: 2026-12-22
+- Branch: agent/copilot-level-generator
+- Started: 2026-12-26
 - Active agent: None
 - Active task: None
-- Last agent: Copilot
-- Last commit: [Copilot] Add level editor and validator
+- Last agent: Antigravity
+- Last commit: [Antigravity] Add seeded level generator and levels 11-20
 
 ## Done
 - Registered the Unity project with `AGENTS.md`, `PROJECT.md`, `HANDOFF.md`, `.github/muse-instructions.md`, and a Unity `.gitignore`.
@@ -34,15 +34,16 @@
 - Unity recompile completed without errors. Final Console ground truth: 0 errors, 0 warnings, `compilationFailed=false`; Play Mode stopped and auto-tick disabled.
 - Completed Task 5: added three persistent boosters and a configurable coin/token shop; checked level select, gameplay, win, jam, shop, and Merge Board at 1080 x 1920. Purchases, insufficient funds, booster behavior, win/jam flow, and Play Mode restart persistence passed.
 - Completed Task 6A: added an editor for existing level assets and structural validation. Verified edit/reimport, duplication, all 10 levels, missing-bin rejection, cleanup, and a level 1 portrait Play Mode smoke test.
+- Completed Task 6B: added seeded generator (`SortLevelGenerator.cs`, `SortFlowLevelGeneratorWindow.cs`) reusing Task 6A's validator, and generated 10 new levels (Levels 11–20: Easy seeds `1011–1014`, Medium seeds `2015–2018`, Hard seeds `3019–3020`). Validate All Levels passed 22/22 (20 levels + catalog + rewards); determinism and invalid-level rejection verified; Console 0 errors, 0 warnings.
 
 ## Half-done
 - None.
 
 ## Next (in order)
-1. Add the Task 6B level solver.
+1. Review and merge `agent/copilot-level-generator` into `main`, then plan Step 7.
 
 ## Known bugs / risks
-- No Task 6A bugs found. Validation does not prove every random spawn run is winnable.
+- No Task 6B bugs found. Generator + validator prove well-formed data, matching bins, and completable counts without boosters, but do not prove every random runtime spawn sequence is winnable.
 
 ## How to test current state
 - Open **Sort Flow > Level Editor**, edit and save a level, duplicate it, then use Validate Selected / Validate All Levels. Validation does not prove random spawn runs are winnable.

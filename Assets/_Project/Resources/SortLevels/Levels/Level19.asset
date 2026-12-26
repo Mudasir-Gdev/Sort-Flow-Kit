@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2263c88453397ee43b144a198a522466, type: 3}
+  m_Name: Level19
+  m_EditorClassIdentifier: Assembly-CSharp::SortFlowKit.SortLevelDefinition
+  levelNumber: 19
+  itemShapes: 020000000100000000000000
+  itemColors: 020000000100000000000000
+  totalItemCount: 26
+  beltSpeed: 1.21
+  binColors: 020000000100000000000000
+  targetTimeSeconds: 45

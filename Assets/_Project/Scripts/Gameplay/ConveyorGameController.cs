@@ -11,8 +11,8 @@ namespace SortFlowKit
 {
     public sealed class ConveyorGameController : MonoBehaviour
     {
-        private const float BeltCenterY = 80f;
-        private const float BinRowY = -360f;
+        private const float BeltCenterY = 10f;
+        private const float BinRowY = -225f;
         private const float TitleY = 860f;
         private const string CatalogResourcePath = "SortLevels/SortLevelCatalog";
 
@@ -507,7 +507,7 @@ namespace SortFlowKit
             wonOverlay.SetActive(false);
             levelSelectRoot.gameObject.SetActive(false);
             gameplayRoot.gameObject.SetActive(true);
-            statusText.text = "Tap a shape, then choose its color bin.";
+            statusText.text = "Tap a food, then choose its matching crate.";
             UpdateRunDetails();
             ScoreChanged?.Invoke(SortedItems);
             SetState(SortRunState.Playing);
@@ -650,8 +650,8 @@ namespace SortFlowKit
             ConfigureBeltLayout();
             CreateBeltVisuals();
             binRoot = CreateRect("BinRow", gameplayRoot);
-            statusText = CreateText("Status", gameplayRoot, "Tap a food item, then choose its crate.", new Vector2(0f, -535f), new Vector2(940f, 60f), 28f, SortPalette.MutedInk, FontStyles.Bold);
-            gameplayLevelSelectButton = CreateButton(gameplayRoot, "LevelSelectButton", "LEVEL SELECT", new Vector2(0f, -650f), new Vector2(360f, 96f), SortPalette.Panel, OpenLevelSelect);
+            statusText = CreateText("Status", gameplayRoot, "Tap a food item, then choose its crate.", new Vector2(0f, -475f), new Vector2(940f, 60f), 28f, SortPalette.MutedInk, FontStyles.Bold);
+            gameplayLevelSelectButton = CreateButton(gameplayRoot, "LevelSelectButton", "LEVEL SELECT", new Vector2(0f, -600f), new Vector2(360f, 96f), SortPalette.Panel, OpenLevelSelect);
             levelSelectRoot.gameObject.SetActive(true);
             gameplayRoot.gameObject.SetActive(false);
         }
@@ -673,13 +673,26 @@ namespace SortFlowKit
                 Button button = buttonObject.GetComponent<Button>();
                 button.onClick.AddListener(() => UseBooster(booster));
                 boosterButtons[i] = button;
+                Sprite boosterSprite = KawaiiFoodSprites.ForBooster(booster);
+                if (boosterSprite != null)
+                {
+                    GameObject iconObject = new GameObject("BoosterHudIcon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                    RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+                    iconRect.SetParent(buttonObject.transform, false);
+                    iconRect.sizeDelta = new Vector2(54f, 54f);
+                    iconRect.anchoredPosition = new Vector2(-98f, 0f);
+                    Image iconImage = iconObject.GetComponent<Image>();
+                    iconImage.sprite = boosterSprite;
+                    iconImage.preserveAspect = true;
+                    iconImage.raycastTarget = false;
+                }
                 boosterLabels[i] = CreateText(
                     "BoosterLabel",
                     buttonObject.transform,
                     SortMergeConfig.BoosterName(booster).ToUpperInvariant() + "  x0",
-                    Vector2.zero,
-                    new Vector2(buttonWidth - 16f, buttonHeight - 8f),
-                    18f,
+                    new Vector2(30f, 0f),
+                    new Vector2(buttonWidth - 104f, buttonHeight - 8f),
+                    17f,
                     SortPalette.Ink,
                     FontStyles.Bold);
             }
@@ -778,8 +791,8 @@ namespace SortFlowKit
                 CreateText("BeltArrow" + i, gameplayRoot, ">", new Vector2(x, separatorY + 68f), new Vector2(34f, 40f), 27f, SortPalette.Panel, FontStyles.Bold);
             }
 
-            CreateText("BeltEntry", gameplayRoot, "IN", new Vector2(firstSlotX - slotSpacing * 0.58f, BeltCenterY), new Vector2(56f, 42f), 28f, SortPalette.MutedInk, FontStyles.Bold);
-            CreateText("BeltEnd", gameplayRoot, "OUT", new Vector2(firstSlotX + slotSpacing * (beltCapacity - 0.5f), BeltCenterY), new Vector2(70f, 42f), 28f, SortPalette.MutedInk, FontStyles.Bold);
+            CreateText("BeltEntry", gameplayRoot, "IN", new Vector2(-trackWidth * 0.5f + 36f, BeltCenterY), new Vector2(56f, 42f), 22f, SortPalette.MutedInk, FontStyles.Bold);
+            CreateText("BeltEnd", gameplayRoot, "OUT", new Vector2(trackWidth * 0.5f - 40f, BeltCenterY), new Vector2(68f, 42f), 22f, SortPalette.MutedInk, FontStyles.Bold);
         }
 
         private void CreateBins()
@@ -789,7 +802,7 @@ namespace SortFlowKit
                 Destroy(binRoot.GetChild(i).gameObject);
             }
 
-            CreateText("BinHeading", binRoot, "MATCHING CRATES", new Vector2(0f, BinRowY + 120f), new Vector2(800f, 44f), 26f, SortPalette.MutedInk, FontStyles.Bold);
+            CreateText("BinHeading", binRoot, "MATCHING CRATES", new Vector2(0f, BinRowY + 105f), new Vector2(800f, 44f), 26f, SortPalette.MutedInk, FontStyles.Bold);
             int count = activeBinColors.Length;
             binTargets = new RectTransform[count];
             float binWidth = Mathf.Min(236f, (gameplayRoot.rect.width - 120f - 28f * (count - 1)) / count);

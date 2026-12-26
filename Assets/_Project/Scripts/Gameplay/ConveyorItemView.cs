@@ -71,6 +71,10 @@ namespace SortFlowKit
                 spriteImage.sprite = foodSprite;
                 spriteImage.color = Color.white;
                 spriteImage.enabled = true;
+                spriteImage.rectTransform.anchorMin = Vector2.zero;
+                spriteImage.rectTransform.anchorMax = Vector2.one;
+                spriteImage.rectTransform.offsetMin = new Vector2(4f, 4f);
+                spriteImage.rectTransform.offsetMax = new Vector2(-4f, -4f);
                 spriteImage.rectTransform.localRotation = Quaternion.identity;
                 spriteImage.rectTransform.localEulerAngles = Vector3.zero;
                 spriteImage.rectTransform.localScale = Vector3.one;
@@ -136,7 +140,7 @@ namespace SortFlowKit
             RectTransform.localEulerAngles = Vector3.zero;
             if (usingSprite)
             {
-                ShapeGraphic.OutlineColor = selected ? SortPalette.Accent : new Color32(255, 255, 255, 0);
+                ShapeGraphic.OutlineColor = new Color32(255, 255, 255, 0);
                 RectTransform.localScale = selected ? Vector3.one * 1.14f : Vector3.one;
             }
             else

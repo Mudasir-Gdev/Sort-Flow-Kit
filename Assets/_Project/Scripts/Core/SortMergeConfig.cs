@@ -34,11 +34,11 @@ namespace SortFlowKit
 
         private static readonly SortMergeTierDefinition[] tiers =
         {
-            new SortMergeTierDefinition("Pip", SortShape.Circle, SortColor.Coral, 0),
-            new SortMergeTierDefinition("Pebble", SortShape.Square, SortColor.Blue, 5),
-            new SortMergeTierDefinition("Stone", SortShape.Triangle, SortColor.Yellow, 15),
-            new SortMergeTierDefinition("Crystal", SortShape.Circle, SortColor.Blue, 40),
-            new SortMergeTierDefinition("Crown", SortShape.Triangle, SortColor.Coral, 100)
+            new SortMergeTierDefinition("Snack", SortShape.Circle, SortColor.Coral, 0),
+            new SortMergeTierDefinition("Treat", SortShape.Square, SortColor.Blue, 5),
+            new SortMergeTierDefinition("Dessert", SortShape.Triangle, SortColor.Yellow, 15),
+            new SortMergeTierDefinition("Feast", SortShape.Circle, SortColor.Blue, 40),
+            new SortMergeTierDefinition("Royal Feast", SortShape.Triangle, SortColor.Coral, 100)
         };
 
         public static int MaxTier => tiers.Length;

@@ -789,7 +789,7 @@ namespace SortFlowKit
                 Destroy(binRoot.GetChild(i).gameObject);
             }
 
-            CreateText("BinHeading", binRoot, "COLOR BINS", new Vector2(0f, 240f), new Vector2(800f, 55f), 30f, SortPalette.Ink, FontStyles.Bold);
+            CreateText("BinHeading", binRoot, "MATCHING CRATES", new Vector2(0f, BinRowY + 120f), new Vector2(800f, 44f), 26f, SortPalette.MutedInk, FontStyles.Bold);
             int count = activeBinColors.Length;
             binTargets = new RectTransform[count];
             float binWidth = Mathf.Min(236f, (gameplayRoot.rect.width - 120f - 28f * (count - 1)) / count);

@@ -100,15 +100,15 @@ namespace SortFlowKit
             panel.transform.SetParent(root, false);
 
             Sprite boosterSprite = KawaiiFoodSprites.ForBooster(booster);
-            float textX = boosterSprite != null ? -75f : -155f;
-            float textWidth = boosterSprite != null ? 450f : 570f;
+            float textX = boosterSprite != null ? -65f : -155f;
+            float textWidth = boosterSprite != null ? 440f : 570f;
             if (boosterSprite != null)
             {
                 GameObject iconGo = new GameObject("BoosterIcon" + booster, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
                 RectTransform iconRect = iconGo.GetComponent<RectTransform>();
                 iconRect.SetParent(root, false);
-                iconRect.sizeDelta = new Vector2(104f, 104f);
-                iconRect.anchoredPosition = new Vector2(-375f, y);
+                iconRect.sizeDelta = new Vector2(88f, 88f);
+                iconRect.anchoredPosition = new Vector2(-365f, y);
                 Image iconImage = iconGo.GetComponent<Image>();
                 iconImage.sprite = boosterSprite;
                 iconImage.preserveAspect = true;

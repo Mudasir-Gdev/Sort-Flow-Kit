@@ -8,6 +8,8 @@ namespace SortFlowKit
         private ConveyorGameController owner;
         private bool hasClickHandler;
         private int animationVersion;
+        private Image spriteImage;
+        private bool usingSprite;
 
         public RectTransform RectTransform { get; private set; }
         public ProceduralShapeGraphic ShapeGraphic { get; private set; }
@@ -59,8 +61,46 @@ namespace SortFlowKit
             RectTransform.localScale = Vector3.one;
             CanvasGroup.alpha = 1f;
             ShapeGraphic.Shape = ToGraphicShape(shape);
-            ShapeGraphic.FillColor = SortPalette.For(itemColor);
             ShapeGraphic.OutlineColor = SortPalette.Ink;
+
+            Sprite foodSprite = KawaiiFoodSprites.ForItem(itemColor, shape);
+            usingSprite = foodSprite != null;
+            if (usingSprite)
+            {
+                EnsureSpriteImage();
+                spriteImage.sprite = foodSprite;
+                spriteImage.color = Color.white;
+                spriteImage.enabled = true;
+                ShapeGraphic.FillColor = new Color32(255, 255, 255, 0);
+                ShapeGraphic.OutlineColor = new Color32(255, 255, 255, 0);
+            }
+            else
+            {
+                if (spriteImage != null)
+                {
+                    spriteImage.enabled = false;
+                }
+                ShapeGraphic.FillColor = SortPalette.For(itemColor);
+            }
+        }
+
+        private void EnsureSpriteImage()
+        {
+            if (spriteImage != null)
+            {
+                return;
+            }
+
+            GameObject go = new GameObject("FoodSprite", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.SetParent(RectTransform, false);
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(4f, 4f);
+            rt.offsetMax = new Vector2(-4f, -4f);
+            spriteImage = go.GetComponent<Image>();
+            spriteImage.preserveAspect = true;
+            spriteImage.raycastTarget = false;
         }
 
         public void SetSlotIndex(int slotIndex)
@@ -76,8 +116,16 @@ namespace SortFlowKit
 
         public void SetSelected(bool selected)
         {
-            ShapeGraphic.OutlineColor = selected ? SortPalette.Accent : SortPalette.Ink;
-            RectTransform.localScale = selected ? Vector3.one * 1.08f : Vector3.one;
+            if (usingSprite)
+            {
+                ShapeGraphic.OutlineColor = selected ? SortPalette.Accent : new Color32(255, 255, 255, 0);
+                RectTransform.localScale = selected ? Vector3.one * 1.14f : Vector3.one;
+            }
+            else
+            {
+                ShapeGraphic.OutlineColor = selected ? SortPalette.Accent : SortPalette.Ink;
+                RectTransform.localScale = selected ? Vector3.one * 1.08f : Vector3.one;
+            }
         }
 
         public int BeginAnimation()

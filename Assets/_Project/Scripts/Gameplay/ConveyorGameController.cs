@@ -808,8 +808,28 @@ namespace SortFlowKit
 
                 ProceduralShapeGraphic graphic = buttonObject.GetComponent<ProceduralShapeGraphic>();
                 graphic.Shape = GraphicShape.Rectangle;
-                graphic.FillColor = SortPalette.For(color);
-                graphic.OutlineColor = SortPalette.Ink;
+                Sprite binSprite = KawaiiFoodSprites.ForBin(color);
+                if (binSprite != null)
+                {
+                    graphic.FillColor = new Color32(255, 255, 255, 0);
+                    graphic.OutlineColor = new Color32(255, 255, 255, 0);
+                    GameObject spriteGo = new GameObject("BinSprite", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                    RectTransform spriteRect = spriteGo.GetComponent<RectTransform>();
+                    spriteRect.SetParent(rect, false);
+                    spriteRect.anchorMin = new Vector2(0f, 0.22f);
+                    spriteRect.anchorMax = new Vector2(1f, 1f);
+                    spriteRect.offsetMin = new Vector2(6f, 0f);
+                    spriteRect.offsetMax = new Vector2(-6f, 0f);
+                    Image spriteImg = spriteGo.GetComponent<Image>();
+                    spriteImg.sprite = binSprite;
+                    spriteImg.preserveAspect = true;
+                    spriteImg.raycastTarget = false;
+                }
+                else
+                {
+                    graphic.FillColor = SortPalette.For(color);
+                    graphic.OutlineColor = SortPalette.Ink;
+                }
                 graphic.InnerScale = 0.92f;
 
                 Button button = buttonObject.GetComponent<Button>();
@@ -823,7 +843,8 @@ namespace SortFlowKit
                 button.colors = colorBlock;
                 button.onClick.AddListener(() => SelectBin(color));
 
-                TMP_Text label = CreateText("BinLabel", rect, SortPalette.NameOf(color), Vector2.zero, rect.sizeDelta, 30f, SortPalette.Ink, FontStyles.Bold);
+                Vector2 labelOffset = binSprite != null ? new Vector2(0f, -58f) : Vector2.zero;
+                TMP_Text label = CreateText("BinLabel", rect, SortPalette.NameOf(color), labelOffset, new Vector2(rect.sizeDelta.x, 42f), 26f, SortPalette.Ink, FontStyles.Bold);
                 label.characterSpacing = 2f;
                 binTargets[i] = rect;
             }
@@ -912,7 +933,7 @@ namespace SortFlowKit
             shopRect.anchorMax = new Vector2(0.5f, 0f);
             shopRect.anchoredPosition = new Vector2(175f, 128f);
 
-            TMP_Text footer = CreateText("MenuFooter", levelSelectRoot, "SORT THE SHAPES. KEEP THE BELT MOVING.", Vector2.zero, new Vector2(940f, 44f), 24f, SortPalette.MutedInk, FontStyles.Bold);
+            TMP_Text footer = CreateText("MenuFooter", levelSelectRoot, "SORT THE FOODS. KEEP THE BELT MOVING.", Vector2.zero, new Vector2(940f, 44f), 24f, SortPalette.MutedInk, FontStyles.Bold);
             footer.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             footer.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             footer.rectTransform.anchoredPosition = new Vector2(0f, 46f);

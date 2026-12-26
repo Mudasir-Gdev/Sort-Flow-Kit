@@ -1,12 +1,12 @@
 # HANDOFF.md — live state (update every task)
 
 ## Claim
-- Branch: agent/copilot-level-generator
+- Branch: agent/antigravity-kawaii-food-ui
 - Started: 2026-12-26
 - Active agent: None
 - Active task: None
 - Last agent: Antigravity
-- Last commit: [Antigravity] Add seeded level generator and levels 11-20
+- Last commit: [Antigravity] Integrate transparent Kawaii Food PNGs and pastel UI theme
 
 ## Done
 - Registered the Unity project with `AGENTS.md`, `PROJECT.md`, `HANDOFF.md`, `.github/muse-instructions.md`, and a Unity `.gitignore`.
@@ -35,12 +35,13 @@
 - Completed Task 5: added three persistent boosters and a configurable coin/token shop; checked level select, gameplay, win, jam, shop, and Merge Board at 1080 x 1920. Purchases, insufficient funds, booster behavior, win/jam flow, and Play Mode restart persistence passed.
 - Completed Task 6A: added an editor for existing level assets and structural validation. Verified edit/reimport, duplication, all 10 levels, missing-bin rejection, cleanup, and a level 1 portrait Play Mode smoke test.
 - Completed Task 6B: added seeded generator (`SortLevelGenerator.cs`, `SortFlowLevelGeneratorWindow.cs`) reusing Task 6A's validator, and rebalanced Levels 11–20 to continue after Level 10 (24 items, 3 colors/bins, speed 1.20, 51s). Levels 11–13 Medium (seeds `1101–1103`), 14–17 Medium-Hard (`1401–1404`), 18–20 Hard (`1801–1803`). Also made level select vertically scrollable with fixed footer buttons (`2614809`). Validate All Levels passed 22/22; determinism & rejection verified; Console 0 errors, 0 warnings.
+- Completed Task 7A Redo: integrated 30 individual transparent PNGs from `Assets/_Project/Sprites/KawaiiFood/` (runtime copies in `Assets/_Project/Resources/KawaiiFood/`). No white-background sheet or slicing used. Added `KawaiiFoodSprites.cs`, transparent food items in `ConveyorItemView.cs`, crate bins + food wording in `ConveyorGameController.cs`, warmer kawaii pastel palette in `SortGameTypes.cs`, and `AssetLicenses.md`.
 
 ## Half-done
 - None.
 
 ## Next (in order)
-1. Review and merge `agent/copilot-level-generator` into `main`, then plan Step 7.
+1. Verify transparent Kawaii Food PNGs in Play Mode (1080×1920 portrait) and merge `agent/antigravity-kawaii-food-ui` into `main`.
 
 ## Known bugs / risks
 - No Task 6B bugs found. Generator + validator prove well-formed data, matching bins, and completable counts without boosters, but do not prove every random runtime spawn sequence is winnable.

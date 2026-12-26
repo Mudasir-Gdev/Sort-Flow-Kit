@@ -15,16 +15,19 @@ namespace SortFlowKit
         };
 
         private readonly RectTransform root;
-        private readonly TMP_Text balanceText;
+        private readonly TMP_Text coinsBalanceText;
+        private readonly TMP_Text tokensBalanceText;
         private readonly TMP_Text statusText;
         private readonly TMP_Text[] ownedLabels = new TMP_Text[3];
         private readonly Button[] buyButtons = new Button[3];
         private readonly Button bundleButton;
+        private readonly float rowWidth;
 
         public SortBoosterShopScreen(RectTransform parent, UnityEngine.Events.UnityAction onBack)
         {
             root = CreateRect("BoosterShopRoot", parent);
             Stretch(root);
+            rowWidth = Mathf.Min(930f, Mathf.Max(320f, parent.rect.width - 48f));
 
             Image backdrop = root.gameObject.AddComponent<Image>();
             backdrop.color = SortPalette.Background;
@@ -34,14 +37,26 @@ namespace SortFlowKit
             title.transform.SetParent(root, false);
             TMP_Text subtitle = CreateText("BoosterShopSubtitle", "BUY BOOSTERS WITH COINS OR TOKENS", new Vector2(0f, 755f), new Vector2(940f, 58f), 30f, SortPalette.Accent, FontStyles.Bold);
             subtitle.transform.SetParent(root, false);
-            balanceText = CreateText("BoosterShopBalance", "COINS  0     TOKENS  0", new Vector2(0f, 620f), new Vector2(900f, 64f), 30f, SortPalette.Ink, FontStyles.Bold);
-            balanceText.transform.SetParent(root, false);
+            Sprite coinSprite = Resources.Load<Sprite>("KawaiiFood/icon-coin");
+            Sprite starSprite = Resources.Load<Sprite>("KawaiiFood/icon-star");
+            if (coinSprite != null)
+            {
+                CreateCurrencyIcon("BoosterShopCoinIcon", coinSprite, new Vector2(-285f, 620f), 56f);
+            }
+            if (starSprite != null)
+            {
+                CreateCurrencyIcon("BoosterShopTokenIcon", starSprite, new Vector2(45f, 620f), 56f);
+            }
+            coinsBalanceText = CreateText("BoosterShopCoinsBalance", "COINS  0", new Vector2(coinSprite != null ? -135f : -165f, 620f), new Vector2(260f, 64f), 30f, SortPalette.Ink, FontStyles.Bold);
+            coinsBalanceText.transform.SetParent(root, false);
+            tokensBalanceText = CreateText("BoosterShopTokensBalance", "TOKENS  0", new Vector2(starSprite != null ? 195f : 165f, 620f), new Vector2(260f, 64f), 30f, SortPalette.Ink, FontStyles.Bold);
+            tokensBalanceText.transform.SetParent(root, false);
 
             CreateBoosterRow(0, 400f, "HALF SPEED FOR 10 SECONDS");
             CreateBoosterRow(1, 180f, "REMOVE MOST COMMON COLOUR; +100 EACH");
             CreateBoosterRow(2, -40f, "SHUFFLE THE ITEMS ON THE BELT");
 
-            Image bundlePanel = CreatePanel("TokenBundlePanel", new Vector2(0f, -300f), new Vector2(930f, 170f));
+            Image bundlePanel = CreatePanel("TokenBundlePanel", new Vector2(0f, -300f), new Vector2(rowWidth, 170f));
             bundlePanel.transform.SetParent(root, false);
             TMP_Text bundleTitle = CreateText("TokenBundleTitle", "STARTER BOOSTER BUNDLE", new Vector2(-155f, -272f), new Vector2(570f, 48f), 25f, SortPalette.Ink, FontStyles.Bold);
             bundleTitle.transform.SetParent(root, false);
@@ -57,7 +72,7 @@ namespace SortFlowKit
             bundleButton = CreatePurchaseButton(
                 "BuyTokenBundleButton",
                 "BUY " + SortMergeConfig.TokenBoosterBundleCost + " TOKENS",
-                new Vector2(310f, -300f),
+                new Vector2(rowWidth * 0.5f - 135f, -300f),
                 new Vector2(230f, 88f),
                 PurchaseBundle);
 
@@ -82,7 +97,8 @@ namespace SortFlowKit
 
         public void Refresh()
         {
-            balanceText.text = "COINS  " + SortMergeProgress.Coins + "     TOKENS  " + SortMergeProgress.Tokens;
+            coinsBalanceText.text = "COINS  " + SortMergeProgress.Coins;
+            tokensBalanceText.text = "TOKENS  " + SortMergeProgress.Tokens;
             for (int i = 0; i < boosters.Length; i++)
             {
                 SortBooster booster = boosters[i];
@@ -96,11 +112,11 @@ namespace SortFlowKit
         private void CreateBoosterRow(int index, float y, string description)
         {
             SortBooster booster = boosters[index];
-            Image panel = CreatePanel("BoosterRow" + booster, new Vector2(0f, y), new Vector2(930f, 170f));
+            Image panel = CreatePanel("BoosterRow" + booster, new Vector2(0f, y), new Vector2(rowWidth, 170f));
             panel.transform.SetParent(root, false);
 
             Sprite boosterSprite = KawaiiFoodSprites.ForBooster(booster);
-            float textX = boosterSprite != null ? -65f : -155f;
+            float textX = boosterSprite != null ? -35f : -155f;
             float textWidth = boosterSprite != null ? 440f : 570f;
             if (boosterSprite != null)
             {
@@ -108,7 +124,7 @@ namespace SortFlowKit
                 RectTransform iconRect = iconGo.GetComponent<RectTransform>();
                 iconRect.SetParent(root, false);
                 iconRect.sizeDelta = new Vector2(88f, 88f);
-                iconRect.anchoredPosition = new Vector2(-365f, y);
+                iconRect.anchoredPosition = new Vector2(-rowWidth * 0.5f + 72f, y);
                 Image iconImage = iconGo.GetComponent<Image>();
                 iconImage.sprite = boosterSprite;
                 iconImage.preserveAspect = true;
@@ -138,7 +154,7 @@ namespace SortFlowKit
             buyButtons[index] = CreatePurchaseButton(
                 "Buy" + booster + "Button",
                 "BUY " + SortMergeConfig.BoosterCoinPrice(booster) + " COINS",
-                new Vector2(310f, y),
+                new Vector2(rowWidth * 0.5f - 135f, y),
                 new Vector2(230f, 88f),
                 () => PurchaseBooster(booster));
         }
@@ -169,6 +185,19 @@ namespace SortFlowKit
             }
 
             Refresh();
+        }
+
+        private void CreateCurrencyIcon(string name, Sprite sprite, Vector2 position, float size)
+        {
+            GameObject iconObject = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+            iconRect.SetParent(root, false);
+            iconRect.sizeDelta = new Vector2(size, size);
+            iconRect.anchoredPosition = position;
+            Image iconImage = iconObject.GetComponent<Image>();
+            iconImage.sprite = sprite;
+            iconImage.preserveAspect = true;
+            iconImage.raycastTarget = false;
         }
 
         private Image CreatePanel(string name, Vector2 position, Vector2 size)

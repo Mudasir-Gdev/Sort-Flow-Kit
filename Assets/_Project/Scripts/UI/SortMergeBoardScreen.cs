@@ -39,9 +39,24 @@ namespace SortFlowKit
             Image tokenPanel = CreatePanel("TokensPanel", new Vector2(rowWidth * 0.24f, 500f), new Vector2(rowWidth * 0.44f, 78f));
             tokenPanel.transform.SetParent(root, false);
 
-            coinsText = CreateText("CoinsText", "COINS  0", coinPanel.rectTransform.anchoredPosition, coinPanel.rectTransform.sizeDelta, 30f, SortPalette.Ink, FontStyles.Bold);
+            Sprite coinSprite = Resources.Load<Sprite>("KawaiiFood/icon-coin");
+            Sprite starSprite = Resources.Load<Sprite>("KawaiiFood/icon-star");
+            float coinTextOffset = 0f;
+            if (coinSprite != null)
+            {
+                CreateCurrencyIcon("CoinsIcon", coinSprite, coinPanel.rectTransform.anchoredPosition + new Vector2(-coinPanel.rectTransform.sizeDelta.x * 0.5f + 46f, 0f), 56f);
+                coinTextOffset = 24f;
+            }
+            float tokenTextOffset = 0f;
+            if (starSprite != null)
+            {
+                CreateCurrencyIcon("TokensIcon", starSprite, tokenPanel.rectTransform.anchoredPosition + new Vector2(-tokenPanel.rectTransform.sizeDelta.x * 0.5f + 46f, 0f), 56f);
+                tokenTextOffset = 24f;
+            }
+
+            coinsText = CreateText("CoinsText", "COINS  0", coinPanel.rectTransform.anchoredPosition + new Vector2(coinTextOffset, 0f), coinPanel.rectTransform.sizeDelta - new Vector2(coinTextOffset * 2f, 0f), 30f, SortPalette.Ink, FontStyles.Bold);
             coinsText.transform.SetParent(root, false);
-            tokensText = CreateText("TokensText", "TOKENS  0", tokenPanel.rectTransform.anchoredPosition, tokenPanel.rectTransform.sizeDelta, 30f, SortPalette.Ink, FontStyles.Bold);
+            tokensText = CreateText("TokensText", "TOKENS  0", tokenPanel.rectTransform.anchoredPosition + new Vector2(tokenTextOffset, 0f), tokenPanel.rectTransform.sizeDelta - new Vector2(tokenTextOffset * 2f, 0f), 30f, SortPalette.Ink, FontStyles.Bold);
             tokensText.transform.SetParent(root, false);
 
             TMP_Text instructions = CreateText("MergeInstructions", "TAP MERGE WHEN YOU HAVE TWO OF THE SAME TIER", new Vector2(0f, 390f), new Vector2(940f, 54f), 26f, SortPalette.MutedInk, FontStyles.Bold);
@@ -185,6 +200,19 @@ namespace SortFlowKit
             }
 
             Refresh();
+        }
+
+        private void CreateCurrencyIcon(string name, Sprite sprite, Vector2 position, float size)
+        {
+            GameObject iconObject = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+            iconRect.SetParent(root, false);
+            iconRect.sizeDelta = new Vector2(size, size);
+            iconRect.anchoredPosition = position;
+            Image iconImage = iconObject.GetComponent<Image>();
+            iconImage.sprite = sprite;
+            iconImage.preserveAspect = true;
+            iconImage.raycastTarget = false;
         }
 
         private Image CreatePanel(string name, Vector2 position, Vector2 size)

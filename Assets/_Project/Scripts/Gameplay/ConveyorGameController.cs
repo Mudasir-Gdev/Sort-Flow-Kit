@@ -232,7 +232,7 @@ namespace SortFlowKit
             {
                 selectedItem.SetSelected(false);
                 selectedItem = null;
-                statusText.text = "Tap a shape, then choose its color bin.";
+                statusText.text = "Tap a food item, then choose its crate.";
                 return;
             }
 
@@ -255,7 +255,7 @@ namespace SortFlowKit
 
             if (selectedItem == null)
             {
-                statusText.text = "Tap a shape first.";
+                statusText.text = "Tap a food item first.";
                 return;
             }
 
@@ -644,13 +644,13 @@ namespace SortFlowKit
             levelTitleText = CreateText("LevelTitle", gameplayRoot, "LEVEL 01", new Vector2(0f, 715f), new Vector2(560f, 72f), 42f, SortPalette.Accent, FontStyles.Bold);
             scoreText = CreateText("Score", gameplayRoot, "SORTED  00 / 00", new Vector2(0f, 625f), new Vector2(720f, 68f), 38f, SortPalette.Ink, FontStyles.Bold);
             runDetailsText = CreateText("RunDetails", gameplayRoot, "MISTAKES  0     TIME  0s", new Vector2(0f, 555f), new Vector2(800f, 52f), 27f, SortPalette.MutedInk, FontStyles.Bold);
-            CreateText("Instructions", gameplayRoot, "TAP A SHAPE, THEN MATCH ITS COLOR BELOW", new Vector2(0f, 470f), new Vector2(940f, 54f), 28f, SortPalette.MutedInk, FontStyles.Normal);
+            CreateText("Instructions", gameplayRoot, "TAP A FOOD ITEM, THEN MATCH ITS CRATE BELOW", new Vector2(0f, 470f), new Vector2(940f, 54f), 28f, SortPalette.MutedInk, FontStyles.Normal);
             CreateBoosterHud();
 
             ConfigureBeltLayout();
             CreateBeltVisuals();
             binRoot = CreateRect("BinRow", gameplayRoot);
-            statusText = CreateText("Status", gameplayRoot, "Tap a shape, then choose its color bin.", new Vector2(0f, -535f), new Vector2(940f, 60f), 28f, SortPalette.MutedInk, FontStyles.Bold);
+            statusText = CreateText("Status", gameplayRoot, "Tap a food item, then choose its crate.", new Vector2(0f, -535f), new Vector2(940f, 60f), 28f, SortPalette.MutedInk, FontStyles.Bold);
             gameplayLevelSelectButton = CreateButton(gameplayRoot, "LevelSelectButton", "LEVEL SELECT", new Vector2(0f, -650f), new Vector2(360f, 96f), SortPalette.Panel, OpenLevelSelect);
             levelSelectRoot.gameObject.SetActive(true);
             gameplayRoot.gameObject.SetActive(false);

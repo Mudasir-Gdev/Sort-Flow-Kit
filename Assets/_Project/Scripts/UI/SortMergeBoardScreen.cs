@@ -30,7 +30,7 @@ namespace SortFlowKit
             title.transform.SetParent(root, false);
             SetTopInset(title.rectTransform, 220f);
 
-            TMP_Text subtitle = CreateText("MergeBoardSubtitle", "BUILD SHAPES BY MERGING MATCHING TIERS", Vector2.zero, new Vector2(940f, 58f), 30f, SortPalette.Accent, FontStyles.Bold);
+            TMP_Text subtitle = CreateText("MergeBoardSubtitle", "BUILD FOODS BY MERGING MATCHING TIERS", Vector2.zero, new Vector2(940f, 58f), 30f, SortPalette.Accent, FontStyles.Bold);
             subtitle.transform.SetParent(root, false);
             SetTopInset(subtitle.rectTransform, 325f);
 
@@ -110,16 +110,32 @@ namespace SortFlowKit
             float countX = rowWidth * 0.16f;
             float actionX = rowWidth * 0.37f;
 
-            GameObject iconObject = new GameObject("TierShape", typeof(RectTransform), typeof(CanvasRenderer), typeof(ProceduralShapeGraphic));
-            RectTransform iconRect = iconObject.GetComponent<RectTransform>();
-            iconRect.SetParent(row.transform, false);
-            iconRect.sizeDelta = new Vector2(78f, 78f);
-            iconRect.anchoredPosition = new Vector2(iconX, 0f);
-            ProceduralShapeGraphic icon = iconObject.GetComponent<ProceduralShapeGraphic>();
-            icon.Shape = ToGraphicShape(definition.Shape);
-            icon.FillColor = SortPalette.For(definition.Color);
-            icon.OutlineColor = SortPalette.Ink;
-            icon.raycastTarget = false;
+            Sprite foodSprite = KawaiiFoodSprites.ForMergeTier(tier);
+            if (foodSprite != null)
+            {
+                GameObject iconObject = new GameObject("TierFoodIcon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+                iconRect.SetParent(row.transform, false);
+                iconRect.sizeDelta = new Vector2(96f, 96f);
+                iconRect.anchoredPosition = new Vector2(iconX, 0f);
+                Image iconImage = iconObject.GetComponent<Image>();
+                iconImage.sprite = foodSprite;
+                iconImage.preserveAspect = true;
+                iconImage.raycastTarget = false;
+            }
+            else
+            {
+                GameObject iconObject = new GameObject("TierShape", typeof(RectTransform), typeof(CanvasRenderer), typeof(ProceduralShapeGraphic));
+                RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+                iconRect.SetParent(row.transform, false);
+                iconRect.sizeDelta = new Vector2(78f, 78f);
+                iconRect.anchoredPosition = new Vector2(iconX, 0f);
+                ProceduralShapeGraphic icon = iconObject.GetComponent<ProceduralShapeGraphic>();
+                icon.Shape = ToGraphicShape(definition.Shape);
+                icon.FillColor = SortPalette.For(definition.Color);
+                icon.OutlineColor = SortPalette.Ink;
+                icon.raycastTarget = false;
+            }
 
             TMP_Text tierLabel = CreateText(
                 "TierName",

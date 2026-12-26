@@ -57,8 +57,8 @@ namespace SortFlowKit
             ItemColor = itemColor;
             SlotIndex = slotIndex;
             IsResolving = false;
+            ResetVisualTransform();
             RectTransform.sizeDelta = new Vector2(size, size);
-            RectTransform.localScale = Vector3.one;
             CanvasGroup.alpha = 1f;
             ShapeGraphic.Shape = ToGraphicShape(shape);
             ShapeGraphic.OutlineColor = SortPalette.Ink;
@@ -71,6 +71,9 @@ namespace SortFlowKit
                 spriteImage.sprite = foodSprite;
                 spriteImage.color = Color.white;
                 spriteImage.enabled = true;
+                spriteImage.rectTransform.localRotation = Quaternion.identity;
+                spriteImage.rectTransform.localEulerAngles = Vector3.zero;
+                spriteImage.rectTransform.localScale = Vector3.one;
                 ShapeGraphic.FillColor = new Color32(255, 255, 255, 0);
                 ShapeGraphic.OutlineColor = new Color32(255, 255, 255, 0);
             }
@@ -81,6 +84,19 @@ namespace SortFlowKit
                     spriteImage.enabled = false;
                 }
                 ShapeGraphic.FillColor = SortPalette.For(itemColor);
+            }
+        }
+
+        private void ResetVisualTransform()
+        {
+            RectTransform.localRotation = Quaternion.identity;
+            RectTransform.localEulerAngles = Vector3.zero;
+            RectTransform.localScale = Vector3.one;
+            if (spriteImage != null)
+            {
+                spriteImage.rectTransform.localRotation = Quaternion.identity;
+                spriteImage.rectTransform.localEulerAngles = Vector3.zero;
+                spriteImage.rectTransform.localScale = Vector3.one;
             }
         }
 
@@ -116,6 +132,8 @@ namespace SortFlowKit
 
         public void SetSelected(bool selected)
         {
+            RectTransform.localRotation = Quaternion.identity;
+            RectTransform.localEulerAngles = Vector3.zero;
             if (usingSprite)
             {
                 ShapeGraphic.OutlineColor = selected ? SortPalette.Accent : new Color32(255, 255, 255, 0);
@@ -149,7 +167,7 @@ namespace SortFlowKit
             IsResolving = false;
             Button.interactable = true;
             CanvasGroup.alpha = 1f;
-            RectTransform.localScale = Vector3.one;
+            ResetVisualTransform();
             RectTransform.anchoredPosition = Vector2.zero;
             ShapeGraphic.OutlineColor = SortPalette.Ink;
         }

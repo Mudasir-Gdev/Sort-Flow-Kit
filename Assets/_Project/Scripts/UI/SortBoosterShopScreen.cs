@@ -99,11 +99,27 @@ namespace SortFlowKit
             Image panel = CreatePanel("BoosterRow" + booster, new Vector2(0f, y), new Vector2(930f, 170f));
             panel.transform.SetParent(root, false);
 
+            Sprite boosterSprite = KawaiiFoodSprites.ForBooster(booster);
+            float textX = boosterSprite != null ? -75f : -155f;
+            float textWidth = boosterSprite != null ? 450f : 570f;
+            if (boosterSprite != null)
+            {
+                GameObject iconGo = new GameObject("BoosterIcon" + booster, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                RectTransform iconRect = iconGo.GetComponent<RectTransform>();
+                iconRect.SetParent(root, false);
+                iconRect.sizeDelta = new Vector2(104f, 104f);
+                iconRect.anchoredPosition = new Vector2(-375f, y);
+                Image iconImage = iconGo.GetComponent<Image>();
+                iconImage.sprite = boosterSprite;
+                iconImage.preserveAspect = true;
+                iconImage.raycastTarget = false;
+            }
+
             ownedLabels[index] = CreateText(
                 "BoosterOwned" + booster,
                 SortMergeConfig.BoosterName(booster).ToUpperInvariant() + "  x0",
-                new Vector2(-155f, y + 28f),
-                new Vector2(570f, 48f),
+                new Vector2(textX, y + 28f),
+                new Vector2(textWidth, 48f),
                 25f,
                 SortPalette.Ink,
                 FontStyles.Bold);
@@ -112,8 +128,8 @@ namespace SortFlowKit
             TMP_Text detail = CreateText(
                 "BoosterDescription" + booster,
                 description,
-                new Vector2(-155f, y - 28f),
-                new Vector2(570f, 42f),
+                new Vector2(textX, y - 28f),
+                new Vector2(textWidth, 42f),
                 18f,
                 SortPalette.MutedInk,
                 FontStyles.Bold);

@@ -33,6 +33,7 @@ namespace SortFlowKit
         private RectTransform safeAreaRoot;
         private RectTransform gameplayRoot;
         private RectTransform levelSelectRoot;
+        private RectTransform levelGridContent;
         private RectTransform binRoot;
         private RectTransform[] binTargets;
         private SortColor[] activeBinColors;
@@ -830,31 +831,91 @@ namespace SortFlowKit
 
         private void BuildLevelSelect()
         {
-            TMP_Text title = CreateText("MenuTitle", levelSelectRoot, "SORT FLOW", Vector2.zero, new Vector2(900f, 100f), 64f, SortPalette.Ink, FontStyles.Bold);
-            SetTopInset(title.rectTransform, 220f);
-            TMP_Text subtitle = CreateText("MenuSubtitle", levelSelectRoot, "CHOOSE A LEVEL", Vector2.zero, new Vector2(840f, 58f), 32f, SortPalette.Accent, FontStyles.Bold);
-            SetTopInset(subtitle.rectTransform, 325f);
+            TMP_Text title = CreateText("MenuTitle", levelSelectRoot, "SORT FLOW", Vector2.zero, new Vector2(900f, 92f), 64f, SortPalette.Ink, FontStyles.Bold);
+            SetTopInset(title.rectTransform, 180f);
+            TMP_Text subtitle = CreateText("MenuSubtitle", levelSelectRoot, "CHOOSE A LEVEL", Vector2.zero, new Vector2(840f, 52f), 32f, SortPalette.Accent, FontStyles.Bold);
+            SetTopInset(subtitle.rectTransform, 268f);
+
+            // Vertical ScrollRect occupying the space between the header and fixed footer.
+            RectTransform scrollRectTransform = CreateRect("LevelScrollView", levelSelectRoot);
+            scrollRectTransform.anchorMin = new Vector2(0f, 0f);
+            scrollRectTransform.anchorMax = new Vector2(1f, 1f);
+            scrollRectTransform.offsetMin = new Vector2(40f, 210f);
+            scrollRectTransform.offsetMax = new Vector2(-40f, -340f);
+
+            Image scrollBackground = scrollRectTransform.gameObject.AddComponent<Image>();
+            scrollBackground.color = new Color(0f, 0f, 0f, 0f);
+            scrollBackground.raycastTarget = true;
+
+            RectTransform viewport = CreateRect("Viewport", scrollRectTransform);
+            Stretch(viewport);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            Image viewportImage = viewport.gameObject.AddComponent<Image>();
+            viewportImage.color = new Color(0f, 0f, 0f, 0f);
+            viewportImage.raycastTarget = true;
 
             const int columns = 2;
             const float tileWidth = 430f;
             const float tileHeight = 136f;
             const float columnGap = 34f;
             const float rowGap = 24f;
-            const float top = 490f;
-            float firstX = -(columns * tileWidth + (columns - 1) * columnGap) * 0.5f + tileWidth * 0.5f;
+            const float paddingTop = 20f;
+            const float paddingBottom = 24f;
+            int rows = Mathf.CeilToInt(levelCatalog.Levels.Length / (float)columns);
+            float contentHeight = paddingTop + rows * tileHeight + Mathf.Max(0, rows - 1) * rowGap + paddingBottom;
 
+            levelGridContent = CreateRect("Content", viewport);
+            levelGridContent.anchorMin = new Vector2(0f, 1f);
+            levelGridContent.anchorMax = new Vector2(1f, 1f);
+            levelGridContent.pivot = new Vector2(0.5f, 1f);
+            levelGridContent.anchoredPosition = Vector2.zero;
+            levelGridContent.sizeDelta = new Vector2(0f, contentHeight);
+
+            ScrollRect scrollRect = scrollRectTransform.gameObject.AddComponent<ScrollRect>();
+            scrollRect.content = levelGridContent;
+            scrollRect.viewport = viewport;
+            scrollRect.horizontal = false;
+            scrollRect.vertical = true;
+            scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            scrollRect.inertia = true;
+            scrollRect.decelerationRate = 0.135f;
+            scrollRect.scrollSensitivity = 40f;
+
+            float firstX = -(columns * tileWidth + (columns - 1) * columnGap) * 0.5f + tileWidth * 0.5f;
             for (int i = 0; i < levelCatalog.Levels.Length; i++)
             {
                 int levelNumber = i + 1;
                 int row = i / columns;
                 int column = i % columns;
-                Vector2 position = new Vector2(firstX + column * (tileWidth + columnGap), top - row * (tileHeight + rowGap));
-                CreateLevelButton(levelSelectRoot, levelNumber, position, new Vector2(tileWidth, tileHeight));
+                float yFromTop = -(paddingTop + tileHeight * 0.5f + row * (tileHeight + rowGap));
+                Vector2 position = new Vector2(firstX + column * (tileWidth + columnGap), yFromTop);
+                CreateLevelButton(levelGridContent, levelNumber, position, new Vector2(tileWidth, tileHeight));
+                RectTransform buttonRect = levelGridContent.Find("Level" + levelNumber.ToString("00") + "Button") as RectTransform;
+                if (buttonRect != null)
+                {
+                    buttonRect.anchorMin = new Vector2(0.5f, 1f);
+                    buttonRect.anchorMax = new Vector2(0.5f, 1f);
+                    buttonRect.anchoredPosition = position;
+                }
             }
 
-            CreateButton(levelSelectRoot, "MergeBoardButton", "MERGE BOARD", new Vector2(-165f, -395f), new Vector2(310f, 92f), SortPalette.Accent, OpenMergeBoard);
-            CreateButton(levelSelectRoot, "BoosterShopButton", "BOOSTER SHOP", new Vector2(165f, -395f), new Vector2(310f, 92f), SortPalette.Panel, OpenBoosterShop);
-            CreateText("MenuFooter", levelSelectRoot, "SORT THE SHAPES. KEEP THE BELT MOVING.", new Vector2(0f, -570f), new Vector2(940f, 56f), 26f, SortPalette.MutedInk, FontStyles.Bold);
+            // Fixed footer buttons and tagline (never overlap the scrolling level grid).
+            GameObject mergeButton = CreateButton(levelSelectRoot, "MergeBoardButton", "MERGE BOARD", Vector2.zero, new Vector2(320f, 88f), SortPalette.Accent, OpenMergeBoard);
+            RectTransform mergeRect = mergeButton.GetComponent<RectTransform>();
+            mergeRect.anchorMin = new Vector2(0.5f, 0f);
+            mergeRect.anchorMax = new Vector2(0.5f, 0f);
+            mergeRect.anchoredPosition = new Vector2(-175f, 128f);
+
+            GameObject shopButton = CreateButton(levelSelectRoot, "BoosterShopButton", "BOOSTER SHOP", Vector2.zero, new Vector2(320f, 88f), SortPalette.Panel, OpenBoosterShop);
+            RectTransform shopRect = shopButton.GetComponent<RectTransform>();
+            shopRect.anchorMin = new Vector2(0.5f, 0f);
+            shopRect.anchorMax = new Vector2(0.5f, 0f);
+            shopRect.anchoredPosition = new Vector2(175f, 128f);
+
+            TMP_Text footer = CreateText("MenuFooter", levelSelectRoot, "SORT THE SHAPES. KEEP THE BELT MOVING.", Vector2.zero, new Vector2(940f, 44f), 24f, SortPalette.MutedInk, FontStyles.Bold);
+            footer.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+            footer.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            footer.rectTransform.anchoredPosition = new Vector2(0f, 46f);
         }
 
         private void CreateLevelButton(Transform parent, int levelNumber, Vector2 position, Vector2 size)
@@ -893,7 +954,8 @@ namespace SortFlowKit
             for (int i = 0; i < levelCatalog.Levels.Length; i++)
             {
                 int levelNumber = i + 1;
-                Transform levelButton = levelSelectRoot.Find("Level" + levelNumber.ToString("00") + "Button");
+                Transform searchRoot = levelGridContent != null ? levelGridContent : levelSelectRoot;
+                Transform levelButton = searchRoot.Find("Level" + levelNumber.ToString("00") + "Button");
                 if (levelButton == null)
                 {
                     continue;

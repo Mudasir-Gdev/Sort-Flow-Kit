@@ -34,7 +34,7 @@
 - Unity recompile completed without errors. Final Console ground truth: 0 errors, 0 warnings, `compilationFailed=false`; Play Mode stopped and auto-tick disabled.
 - Completed Task 5: added three persistent boosters and a configurable coin/token shop; checked level select, gameplay, win, jam, shop, and Merge Board at 1080 x 1920. Purchases, insufficient funds, booster behavior, win/jam flow, and Play Mode restart persistence passed.
 - Completed Task 6A: added an editor for existing level assets and structural validation. Verified edit/reimport, duplication, all 10 levels, missing-bin rejection, cleanup, and a level 1 portrait Play Mode smoke test.
-- Completed Task 6B: added seeded generator (`SortLevelGenerator.cs`, `SortFlowLevelGeneratorWindow.cs`) reusing Task 6A's validator, and generated 10 new levels (Levels 11–20: Easy seeds `1011–1014`, Medium seeds `2015–2018`, Hard seeds `3019–3020`). Validate All Levels passed 22/22 (20 levels + catalog + rewards); determinism and invalid-level rejection verified; Console 0 errors, 0 warnings.
+- Completed Task 6B: added seeded generator (`SortLevelGenerator.cs`, `SortFlowLevelGeneratorWindow.cs`) reusing Task 6A's validator, and rebalanced Levels 11–20 to continue after Level 10 (24 items, 3 colors/bins, speed 1.20, 51s). Levels 11–13 Medium (seeds `1101–1103`), 14–17 Medium-Hard (`1401–1404`), 18–20 Hard (`1801–1803`). Also made level select vertically scrollable with fixed footer buttons (`2614809`). Validate All Levels passed 22/22; determinism & rejection verified; Console 0 errors, 0 warnings.
 
 ## Half-done
 - None.

@@ -111,31 +111,31 @@ namespace SortFlowKit.Editor
                     return new SortDifficultyBandProfile
                     {
                         DisplayName = "Easy",
-                        MinColors = 1,
+                        MinColors = 2,
                         MaxColors = 2,
-                        MinShapes = 1,
+                        MinShapes = 2,
                         MaxShapes = 2,
                         MinItems = 8,
                         MaxItems = 12,
                         MinBeltSpeed = 0.65f,
                         MaxBeltSpeed = 0.85f,
                         MinSecondsPerItem = 2.2f,
-                        MaxSecondsPerItem = 2.6f
+                        MaxSecondsPerItem = 2.5f
                     };
                 case SortDifficultyBand.Medium:
                     return new SortDifficultyBandProfile
                     {
                         DisplayName = "Medium",
-                        MinColors = 2,
+                        MinColors = 3,
                         MaxColors = 3,
-                        MinShapes = 2,
+                        MinShapes = 3,
                         MaxShapes = 3,
-                        MinItems = 14,
-                        MaxItems = 20,
-                        MinBeltSpeed = 0.90f,
-                        MaxBeltSpeed = 1.15f,
-                        MinSecondsPerItem = 1.9f,
-                        MaxSecondsPerItem = 2.2f
+                        MinItems = 25,
+                        MaxItems = 28,
+                        MinBeltSpeed = 1.24f,
+                        MaxBeltSpeed = 1.32f,
+                        MinSecondsPerItem = 1.95f,
+                        MaxSecondsPerItem = 2.10f
                     };
                 case SortDifficultyBand.Hard:
                     return new SortDifficultyBandProfile
@@ -145,12 +145,12 @@ namespace SortFlowKit.Editor
                         MaxColors = 3,
                         MinShapes = 3,
                         MaxShapes = 3,
-                        MinItems = 22,
-                        MaxItems = 28,
-                        MinBeltSpeed = 1.20f,
-                        MaxBeltSpeed = 1.45f,
-                        MinSecondsPerItem = 1.6f,
-                        MaxSecondsPerItem = 1.9f
+                        MinItems = 32,
+                        MaxItems = 38,
+                        MinBeltSpeed = 1.42f,
+                        MaxBeltSpeed = 1.55f,
+                        MinSecondsPerItem = 1.65f,
+                        MaxSecondsPerItem = 1.80f
                     };
                 default:
                     throw new ArgumentOutOfRangeException(nameof(band), band, null);

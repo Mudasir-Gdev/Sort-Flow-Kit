@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SortFlowKit.SortLevelDefinition
   levelNumber: 18
   itemShapes: 010000000200000000000000
-  itemColors: 010000000200000000000000
-  totalItemCount: 14
-  beltSpeed: 1.11
-  binColors: 010000000200000000000000
-  targetTimeSeconds: 29
+  itemColors: 000000000200000001000000
+  totalItemCount: 34
+  beltSpeed: 1.45
+  binColors: 000000000200000001000000
+  targetTimeSeconds: 61

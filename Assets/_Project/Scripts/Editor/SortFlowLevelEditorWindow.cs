@@ -24,18 +24,26 @@ namespace SortFlowKit.Editor
         private static readonly string[] PropertyLabels =
         {
             "Level ID",
-            "Item Shapes",
-            "Item Colors",
-            "Total Item Count",
+            "Food Variants",
+            "Food Colors",
+            "Total Foods",
             "Belt Speed",
-            "Bin Colors",
+            "Crate Colors",
             "Target Time (seconds)"
+        };
+
+        private static readonly string[] FoodShapeLabels =
+        {
+            "Round Foods (Circle)",
+            "Square Bites (Square)",
+            "Wedges and Slices (Triangle)"
         };
 
         private ObjectField levelPicker;
         private VisualElement propertiesRoot;
         private ScrollView resultsRoot;
         private Label statusLabel;
+        private Label validationSummaryLabel;
         private SortLevelDefinition selectedLevel;
         private SerializedObject serializedLevel;
 
@@ -119,13 +127,19 @@ namespace SortFlowKit.Editor
             validateAllButton.style.marginLeft = 6f;
             validationRow.Add(validateAllButton);
 
+            validationSummaryLabel = new Label("Validation has not been run yet.");
+            validationSummaryLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+            validationSummaryLabel.style.whiteSpace = WhiteSpace.Normal;
+            validationSummaryLabel.style.marginTop = 6f;
+            rootVisualElement.Add(validationSummaryLabel);
+
             resultsRoot = new ScrollView();
             resultsRoot.style.flexGrow = 1f;
             resultsRoot.style.marginTop = 8f;
             rootVisualElement.Add(resultsRoot);
 
             Label limits = new Label(
-                "Limits: checks data validity, not all random spawn outcomes. Star rules and rewards are the existing gameplay/config values; this asset has no per-level star-score or coin/token fields.");
+                "Validation checks level data consistency. Random spawn fairness still needs Play Mode testing. Star and reward rules come from shared gameplay configuration.");
             limits.style.whiteSpace = WhiteSpace.Normal;
             limits.style.marginTop = 8f;
             rootVisualElement.Add(limits);
@@ -245,9 +259,25 @@ namespace SortFlowKit.Editor
                     continue;
                 }
 
+                if (EditableProperties[i] == "itemShapes")
+                {
+                    propertyContainer.Add(CreateFoodVariantField(property));
+                    continue;
+                }
+
                 PropertyField field = new PropertyField(property, PropertyLabels[i]);
                 field.BindProperty(property);
                 propertyContainer.Add(field);
+
+                if (EditableProperties[i] == "beltSpeed")
+                {
+                    propertyContainer.Add(CreateHint(
+                        "Higher values move foods faster. Existing levels: early 0.65-1.20; later 1.24-1.54."));
+                }
+                else if (EditableProperties[i] == "targetTimeSeconds")
+                {
+                    propertyContainer.Add(CreateHint("Affects the time thresholds used for star awards."));
+                }
             }
 
             propertyContainer.TrackSerializedObjectValue(serializedLevel, _ =>
@@ -258,6 +288,101 @@ namespace SortFlowKit.Editor
                     SetStatus("Unsaved changes. Select Save Level to write them to the asset.");
                 }
             });
+        }
+
+        private VisualElement CreateFoodVariantField(SerializedProperty shapesProperty)
+        {
+            Foldout foldout = new Foldout
+            {
+                name = "food-variants",
+                text = PropertyLabels[1],
+                value = true
+            };
+            IntegerField sizeField = new IntegerField("Size")
+            {
+                value = shapesProperty.arraySize
+            };
+            VisualElement rows = new VisualElement { name = "food-variant-rows" };
+            foldout.Add(sizeField);
+            foldout.Add(rows);
+            PopulateFoodVariantFields(rows, shapesProperty.arraySize);
+
+            sizeField.RegisterValueChangedCallback(change =>
+            {
+                int newSize = Mathf.Max(0, change.newValue);
+                if (newSize != change.newValue)
+                {
+                    sizeField.SetValueWithoutNotify(newSize);
+                }
+
+                SerializedProperty shapes = serializedLevel.FindProperty("itemShapes");
+                if (shapes.arraySize == newSize)
+                {
+                    return;
+                }
+
+                shapes.arraySize = newSize;
+                serializedLevel.ApplyModifiedProperties();
+                EditorUtility.SetDirty(selectedLevel);
+                SetStatus("Unsaved changes. Select Save Level to write them to the asset.");
+                PopulateFoodVariantFields(rows, newSize);
+            });
+
+            return foldout;
+        }
+
+        private void PopulateFoodVariantFields(VisualElement rows, int shapeCount)
+        {
+            rows.Clear();
+            SerializedProperty shapes = serializedLevel.FindProperty("itemShapes");
+            for (int i = 0; i < shapeCount; i++)
+            {
+                int shapeIndex = i;
+                int enumIndex = shapes.GetArrayElementAtIndex(i).enumValueIndex;
+                string selectedLabel = enumIndex >= 0 && enumIndex < FoodShapeLabels.Length
+                    ? FoodShapeLabels[enumIndex]
+                    : "Unknown enum value (" + enumIndex + ")";
+                List<string> choices = new List<string>(FoodShapeLabels);
+                if (!choices.Contains(selectedLabel))
+                {
+                    choices.Add(selectedLabel);
+                }
+
+                PopupField<string> shapeField = new PopupField<string>(
+                    "Food " + (i + 1),
+                    choices,
+                    selectedLabel);
+                shapeField.RegisterValueChangedCallback(change =>
+                {
+                    int selectedIndex = Array.IndexOf(FoodShapeLabels, change.newValue);
+                    if (selectedIndex < 0)
+                    {
+                        return;
+                    }
+
+                    SerializedProperty currentShapes = serializedLevel.FindProperty("itemShapes");
+                    if (shapeIndex >= currentShapes.arraySize)
+                    {
+                        return;
+                    }
+
+                    currentShapes.GetArrayElementAtIndex(shapeIndex).enumValueIndex = selectedIndex;
+                    serializedLevel.ApplyModifiedProperties();
+                    EditorUtility.SetDirty(selectedLevel);
+                    SetStatus("Unsaved changes. Select Save Level to write them to the asset.");
+                });
+                rows.Add(shapeField);
+            }
+        }
+
+        private static Label CreateHint(string text)
+        {
+            Label hint = new Label(text);
+            hint.style.whiteSpace = WhiteSpace.Normal;
+            hint.style.fontSize = 11f;
+            hint.style.marginLeft = 4f;
+            hint.style.marginBottom = 4f;
+            return hint;
         }
 
         private void SaveSelectedLevel()
@@ -291,11 +416,9 @@ namespace SortFlowKit.Editor
         private void DisplayValidation(SortLevelValidationResult result)
         {
             resultsRoot.Clear();
-            Label summary = new Label(
+            validationSummaryLabel.text =
                 (result.Passed ? "PASS" : "FAIL") + " — " + result.PassedCount + " passed, " +
-                result.FailedCount + " failed.");
-            summary.style.unityFontStyleAndWeight = FontStyle.Bold;
-            resultsRoot.Add(summary);
+                result.FailedCount + " failed.";
 
             for (int i = 0; i < result.Entries.Count; i++)
             {
@@ -316,9 +439,8 @@ namespace SortFlowKit.Editor
             }
 
             SetStatus(result.Passed
-                ? "Validation passed. " + SortLevelAssetValidator.RandomSpawnLimit + " " +
-                  SortLevelAssetValidator.RewardNote + " " + SortLevelAssetValidator.LevelOrderNote
-                : "Validation found issues. Fix the failed entries and run validation again.");
+                ? "Validation passed. See the summary and level details below."
+                : "Validation found issues. Review the failed entries below and run validation again.");
         }
 
         private void SetStatus(string message)

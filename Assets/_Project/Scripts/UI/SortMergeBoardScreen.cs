@@ -191,6 +191,8 @@ namespace SortFlowKit
             {
                 SortMergeTierDefinition result = SortMergeConfig.GetTier(tier + 1);
                 statusText.text = result.Name.ToUpperInvariant() + " CREATED  +" + coinsEarned + " COINS";
+                SortFlowAudioManager.Play(SortFlowSfx.Merge);
+                SortFlowAudioManager.Play(SortFlowSfx.Coin);
             }
             else
             {
@@ -270,6 +272,7 @@ namespace SortFlowKit
             colors.fadeDuration = 0.1f;
             button.colors = colors;
             button.onClick.AddListener(onClick);
+            SortFlowAudioManager.BindButton(button);
             return buttonObject;
         }
 

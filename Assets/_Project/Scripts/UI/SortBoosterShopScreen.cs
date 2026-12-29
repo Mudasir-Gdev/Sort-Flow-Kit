@@ -164,6 +164,7 @@ namespace SortFlowKit
             if (SortMergeProgress.TryPurchaseBoosterForCoins(booster))
             {
                 statusText.text = SortMergeConfig.BoosterName(booster) + " purchased.";
+                SortFlowAudioManager.Play(SortFlowSfx.Booster);
             }
             else
             {
@@ -178,6 +179,7 @@ namespace SortFlowKit
             if (SortMergeProgress.TryPurchaseBoosterBundleForTokens())
             {
                 statusText.text = "BOOSTER BUNDLE PURCHASED.";
+                SortFlowAudioManager.Play(SortFlowSfx.Booster);
             }
             else
             {
@@ -229,6 +231,7 @@ namespace SortFlowKit
             button.targetGraphic = graphic;
             button.transition = Selectable.Transition.ColorTint;
             button.onClick.AddListener(onClick);
+            SortFlowAudioManager.BindButton(button);
 
             TMP_Text text = CreateText("ButtonLabel", label, Vector2.zero, size, 21f, SortPalette.Ink, FontStyles.Bold);
             text.transform.SetParent(buttonObject.transform, false);
@@ -259,6 +262,7 @@ namespace SortFlowKit
             button.targetGraphic = graphic;
             button.transition = Selectable.Transition.ColorTint;
             button.onClick.AddListener(onClick);
+            SortFlowAudioManager.BindButton(button);
 
             TMP_Text text = CreateText("ButtonLabel", label, Vector2.zero, size, 28f, SortPalette.Ink, FontStyles.Bold);
             text.transform.SetParent(buttonObject.transform, false);

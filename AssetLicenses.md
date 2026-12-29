@@ -13,3 +13,9 @@
   - Bins: `bin-coral-crate`, `bin-blue-crate`, `bin-yellow-crate`
   - UI icons: `icon-coin`, `icon-star`, `icon-heart`
   - Booster icons: `booster-slow`, `booster-clear-bomb`, `booster-shuffle`, `booster-hint`, `booster-undo`, `booster-swap`
+
+## Sort Flow Sound Effects and Music
+- **Asset folder:** `Assets/_Project/Audio/SortFlowSounds/`
+- **Source:** Original synthesized sounds created for Sort Flow; no third-party samples.
+- **License / Usage:** Created for use in the Sort Flow Kit and its free demo build.
+- **Included clips:** `sfx-tap`, `sfx-correct`, `sfx-wrong`, `sfx-merge`, `sfx-coin`, `sfx-booster`, `sfx-win`, `sfx-jam`, `sfx-button`, `sfx-star`, and `music-cozy-loop`.

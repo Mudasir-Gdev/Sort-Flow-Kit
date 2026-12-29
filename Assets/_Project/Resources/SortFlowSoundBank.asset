@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2904798455089e347b5389713de5e9d0, type: 3}
+  m_Name: SortFlowSoundBank
+  m_EditorClassIdentifier: Assembly-CSharp::SortFlowKit.SortFlowSoundBank
+  tap: {fileID: 8300000, guid: f3540c94c427da54d8c6281c72904862, type: 3}
+  correct: {fileID: 8300000, guid: 3e7f20d2b1cb1ab499b94eb2b30eef41, type: 3}
+  wrong: {fileID: 8300000, guid: aa4f6a0ea4f19524c9fad91474373b52, type: 3}
+  merge: {fileID: 8300000, guid: 6d3c1f651821bdf4ea88a442ff6d099a, type: 3}
+  coin: {fileID: 8300000, guid: ddbb4c6ab964083449f72d1a16719323, type: 3}
+  booster: {fileID: 8300000, guid: 4683bb0fa2041524f8310c2c4834ca5f, type: 3}
+  win: {fileID: 8300000, guid: 4a4ff9203db46c14db42858c083f7302, type: 3}
+  jam: {fileID: 8300000, guid: 8d921c5782354e3418a9b7b285066a90, type: 3}
+  button: {fileID: 8300000, guid: 03d0ab87e9eb8b141a40ec3698f0b09c, type: 3}
+  star: {fileID: 8300000, guid: 7a8c1959bcfa28b43aef221c4a847f74, type: 3}
+  cozyLoop: {fileID: 8300000, guid: ba0e4e70b0e4d2e4490bf62d75e1e031, type: 3}

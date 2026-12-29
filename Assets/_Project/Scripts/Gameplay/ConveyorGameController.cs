@@ -44,10 +44,12 @@ namespace SortFlowKit
         private TMP_Text lostScoreText;
         private TMP_Text wonDetailsText;
         private TMP_Text wonStarsText;
+        private TMP_Text muteToggleText;
         private GameObject lostOverlay;
         private GameObject wonOverlay;
         private GameObject nextLevelButton;
         private GameObject gameplayLevelSelectButton;
+        private Button muteToggleButton;
         private SortLevelCatalog levelCatalog;
         private SortLevelDefinition currentLevel;
         private SortMergeBoardScreen mergeBoardScreen;
@@ -98,6 +100,7 @@ namespace SortFlowKit
 
         private void Start()
         {
+            SortFlowAudioManager.EnsureCreated();
             InitializeSceneReferences();
             levelCatalog = Resources.Load<SortLevelCatalog>(CatalogResourcePath);
             if (levelCatalog == null)
@@ -117,6 +120,7 @@ namespace SortFlowKit
             CreateWonOverlay();
             mergeBoardScreen = new SortMergeBoardScreen(safeAreaRoot, OpenLevelSelect);
             boosterShopScreen = new SortBoosterShopScreen(safeAreaRoot, OpenLevelSelect);
+            CreateMuteToggleButton();
             initialized = true;
             OpenLevelSelect();
         }
@@ -243,6 +247,7 @@ namespace SortFlowKit
 
             selectedItem = item;
             selectedItem.SetSelected(true);
+            SortFlowAudioManager.Play(SortFlowSfx.Tap);
             statusText.text = "Choose the " + SortPalette.NameOf(item.ItemColor) + " bin.";
         }
 
@@ -282,6 +287,7 @@ namespace SortFlowKit
             slowBeltRemaining = SortMergeConfig.SlowBeltDurationSeconds;
             advanceInterval = baseAdvanceInterval * 2f;
             lastSlowBeltDisplaySeconds = -1;
+            SortFlowAudioManager.Play(SortFlowSfx.Booster);
             UpdateSlowBeltTimer();
             RefreshBoosterHud();
             return true;
@@ -346,6 +352,7 @@ namespace SortFlowKit
                 return false;
             }
 
+            SortFlowAudioManager.Play(SortFlowSfx.Booster);
             for (int i = 0; i < itemsToClear.Count; i++)
             {
                 ConveyorItemView item = itemsToClear[i];
@@ -410,6 +417,7 @@ namespace SortFlowKit
                 return false;
             }
 
+            SortFlowAudioManager.Play(SortFlowSfx.Booster);
             for (int i = items.Count - 1; i > 0; i--)
             {
                 int swapIndex = UnityEngine.Random.Range(0, i + 1);
@@ -512,6 +520,7 @@ namespace SortFlowKit
             ScoreChanged?.Invoke(SortedItems);
             SetState(SortRunState.Playing);
             RefreshBoosterHud();
+            KeepMuteToggleVisible();
             return true;
         }
 
@@ -541,6 +550,7 @@ namespace SortFlowKit
             levelSelectRoot.gameObject.SetActive(true);
             UpdateLevelSelect();
             SetState(SortRunState.Menu);
+            KeepMuteToggleVisible();
         }
 
         public void OpenMergeBoard()
@@ -553,6 +563,7 @@ namespace SortFlowKit
             boosterShopScreen?.Close();
             levelSelectRoot.gameObject.SetActive(false);
             mergeBoardScreen.Open();
+            KeepMuteToggleVisible();
         }
 
         public void OpenBoosterShop()
@@ -565,6 +576,7 @@ namespace SortFlowKit
             mergeBoardScreen?.Close();
             levelSelectRoot.gameObject.SetActive(false);
             boosterShopScreen.Open();
+            KeepMuteToggleVisible();
         }
 
         public void StartNextLevel()
@@ -672,6 +684,7 @@ namespace SortFlowKit
                     new Vector2(buttonWidth, buttonHeight));
                 Button button = buttonObject.GetComponent<Button>();
                 button.onClick.AddListener(() => UseBooster(booster));
+                SortFlowAudioManager.BindButton(button);
                 boosterButtons[i] = button;
                 Sprite boosterSprite = KawaiiFoodSprites.ForBooster(booster);
                 if (boosterSprite != null)
@@ -855,6 +868,7 @@ namespace SortFlowKit
                 colorBlock.fadeDuration = 0.1f;
                 button.colors = colorBlock;
                 button.onClick.AddListener(() => SelectBin(color));
+                SortFlowAudioManager.BindButton(button);
 
                 Vector2 labelOffset = binSprite != null ? new Vector2(0f, -58f) : Vector2.zero;
                 TMP_Text label = CreateText("BinLabel", rect, SortPalette.NameOf(color), labelOffset, new Vector2(rect.sizeDelta.x, 42f), 26f, SortPalette.Ink, FontStyles.Bold);
@@ -960,6 +974,7 @@ namespace SortFlowKit
             bool unlocked = SortLevelProgress.IsUnlocked(levelNumber);
             button.interactable = unlocked;
             button.onClick.AddListener(() => StartLevel(levelNumber));
+            SortFlowAudioManager.BindButton(button);
 
             int stars = SortLevelProgress.StarsFor(levelNumber);
             int bestScore = SortLevelProgress.BestScoreFor(levelNumber);
@@ -1099,6 +1114,8 @@ namespace SortFlowKit
             yield return MoveTo(item, binTarget.anchoredPosition, travelDuration);
             if (correctBin)
             {
+                SortFlowAudioManager.Play(SortFlowSfx.Correct);
+                SortFlowAudioManager.Play(SortFlowSfx.Coin);
                 yield return FadeAndShrink(item, 0.12f);
                 int slot = item.SlotIndex;
                 if (beltSlots[slot] == item)
@@ -1124,6 +1141,7 @@ namespace SortFlowKit
             }
 
             WrongSorts++;
+            SortFlowAudioManager.Play(SortFlowSfx.Wrong);
             yield return ShakeAt(item, binTarget.anchoredPosition, wrongBinShakeDuration);
             yield return MoveTo(item, slotPosition, travelDuration);
             item.SetResolving(false);
@@ -1286,13 +1304,18 @@ namespace SortFlowKit
             StateChanged?.Invoke(State);
             if (State == SortRunState.Lost)
             {
+                SortFlowAudioManager.Play(SortFlowSfx.Jam);
                 lostScoreText.text = "SORTED  " + SortedItems.ToString("00") + " / " + currentLevel.TotalItemCount.ToString("00");
                 lostOverlay.SetActive(true);
             }
             else if (State == SortRunState.Won)
             {
+                SortFlowAudioManager.Play(SortFlowSfx.Win);
+                SortFlowAudioManager.Play(SortFlowSfx.Star);
                 wonOverlay.SetActive(true);
             }
+
+            KeepMuteToggleVisible();
         }
 
         private void UpdateScoreText()
@@ -1372,9 +1395,66 @@ namespace SortFlowKit
             UnityEngine.Events.UnityAction onClick)
         {
             GameObject buttonObject = CreateProceduralButton(name, parent, fill, position, size);
-            buttonObject.GetComponent<Button>().onClick.AddListener(onClick);
+            Button button = buttonObject.GetComponent<Button>();
+            button.onClick.AddListener(onClick);
+            SortFlowAudioManager.BindButton(button);
             CreateText("ButtonLabel", buttonObject.transform, label, Vector2.zero, size, 30f, SortPalette.Ink, FontStyles.Bold);
             return buttonObject;
+        }
+
+        private void CreateMuteToggleButton()
+        {
+            GameObject buttonObject = CreateProceduralButton(
+                "MuteToggleButton",
+                safeAreaRoot,
+                SortPalette.Panel,
+                Vector2.zero,
+                new Vector2(184f, 72f));
+            RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
+            buttonRect.anchorMin = Vector2.one;
+            buttonRect.anchorMax = Vector2.one;
+            buttonRect.anchoredPosition = new Vector2(-108f, -72f);
+
+            muteToggleButton = buttonObject.GetComponent<Button>();
+            SortFlowAudioManager.BindButton(muteToggleButton);
+            muteToggleButton.onClick.AddListener(ToggleMute);
+            muteToggleText = CreateText(
+                "MuteToggleLabel",
+                buttonObject.transform,
+                "SOUND ON",
+                Vector2.zero,
+                buttonRect.sizeDelta,
+                22f,
+                SortPalette.Ink,
+                FontStyles.Bold);
+            UpdateMuteToggleLabel();
+            KeepMuteToggleVisible();
+        }
+
+        private void ToggleMute()
+        {
+            SortFlowAudioManager audioManager = SortFlowAudioManager.EnsureCreated();
+            audioManager.ToggleMute();
+            UpdateMuteToggleLabel();
+        }
+
+        private void UpdateMuteToggleLabel()
+        {
+            if (muteToggleText != null)
+            {
+                muteToggleText.text = SortFlowAudioManager.Instance != null &&
+                                      SortFlowAudioManager.Instance.IsMuted
+                    ? "SOUND OFF"
+                    : "SOUND ON";
+            }
+        }
+
+        private void KeepMuteToggleVisible()
+        {
+            if (muteToggleButton != null)
+            {
+                muteToggleButton.transform.SetAsLastSibling();
+            }
         }
 
         private static GameObject CreateProceduralButton(
